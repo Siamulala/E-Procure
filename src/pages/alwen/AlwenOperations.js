@@ -38,7 +38,7 @@ function Field({ label, children }) {
   );
 }
 
-export default function AlwenOperations({ user, initialTab = "requests" }) {
+export default function AlwenOperations({ user, initialTab = "requests", theme = "white" }) {
   const [tab, setTab] = useState(initialTab);
   const [requests, setRequests] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -726,7 +726,7 @@ export default function AlwenOperations({ user, initialTab = "requests" }) {
           </section>
         </>
       ) : null}
-      {tab === "analytics" ? <AlwenAnalytics user={user} /> : null}
+      {tab === "analytics" ? <AlwenAnalytics user={user} theme={theme} /> : null}
       {saving ? <p role="status">Saving…</p> : null}
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { alwenLogin, isAlwenApiConfigured } from "../services/alwenApi";
+import { getCompanyLogoDataUri, getCompanyDetails } from "../utils/companyBrand";
 
 const styles = `
   *, *::before, *::after { box-sizing: border-box; }
@@ -44,10 +45,21 @@ const styles = `
   }
   .brand {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 22px;
+    gap: 16px;
+    margin-bottom: 28px;
   }
+  .brand-logo {
+    max-width: 180px;
+    height: auto;
+    max-height: 80px;
+    object-fit: contain;
+  }
+  .brand-company-info {
+    text-align: center;
+  }
+  .brand-company-name { font-size: 22px; font-weight: 700; color: #111827; letter-spacing: -0.02em; margin: 0; }
   .brand-bars { display: flex; gap: 3px; align-items: flex-end; height: 24px; }
   .brand-bars div { width: 5px; border-radius: 2px; }
   .brand-wordmark { font-size: 24px; font-weight: 700; color: #111827; letter-spacing: -0.02em; }
@@ -167,20 +179,21 @@ export default function CompanyLogin({ onLogin }) {
 
   useEffect(() => {
     const storedUsers = JSON.parse(localStorage.getItem("users") || "[]");
+    const deletedUsers = JSON.parse(localStorage.getItem("deleted-local-users") || "[]");
     if (isAlwenApiConfigured()) {
       setUsers(Array.isArray(storedUsers) ? storedUsers : []);
       return;
     }
     const defaultUsers = [
-      { name: "Admin", email: "admin@easyprocure.com", role: "Admin", password: "admin" },
+      { name: "Admin", email: "admin@easyprocure.com", role: "System Admin", password: "admin" },
       { name: "Lucas Obadoh", email: "lucas.obadoh@easyprocure.com", role: "Admin", password: "lucas1234" }
     ];
 
-    const mergedUsers = [...(storedUsers.length ? storedUsers : defaultUsers)];
-    if (!mergedUsers.some((user) => user.email?.toLowerCase() === "admin@easyprocure.com")) {
+    const mergedUsers = [...(storedUsers.length ? storedUsers : defaultUsers.filter((user) => !deletedUsers.includes(user.email.toLowerCase())))];
+    if (!deletedUsers.includes("admin@easyprocure.com") && !mergedUsers.some((user) => user.email?.toLowerCase() === "admin@easyprocure.com")) {
       mergedUsers.push(defaultUsers[0]);
     }
-    if (!mergedUsers.some((user) => user.email?.toLowerCase() === "lucas.obadoh@easyprocure.com")) {
+    if (!deletedUsers.includes("lucas.obadoh@easyprocure.com") && !mergedUsers.some((user) => user.email?.toLowerCase() === "lucas.obadoh@easyprocure.com")) {
       mergedUsers.push(defaultUsers[1]);
     }
 

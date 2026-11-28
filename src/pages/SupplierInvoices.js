@@ -10,6 +10,7 @@ export default function SupplierInvoices() {
   const [form, setForm] = useState({ supplierId: "", number: "", date: new Date().toISOString().slice(0, 10), amount: "", purchaseOrderId: "" });
   const [payments, setPayments] = useState({});
   const [selectedIds, setSelectedIds] = useState([]);
+  const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -41,8 +42,9 @@ export default function SupplierInvoices() {
   return (
     <div className="page-shell">
       <PrintHeader title="Supplier Invoice" subtitle="Record supplier invoices and payments. Amounts are entered as invoiced totals." />
-      <section className="page-card no-print">
+      {formOpen ? <section className="page-card no-print">
         <h2 className="panel-title">Record invoice</h2>
+        <button type="button" className="secondary-btn" onClick={() => setFormOpen(false)}>Close invoice form</button>
         <form className="form-row" onSubmit={submit}>
           <label>Supplier<select className="input-field" value={form.supplierId} onChange={(event) => setForm({ ...form, supplierId: event.target.value, purchaseOrderId: "" })} required>
             <option value="">Select supplier</option>{suppliers.filter((supplier) => !supplier.archived).map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
@@ -55,11 +57,12 @@ export default function SupplierInvoices() {
           </select></label>
           <button type="submit" className="primary-btn">Save invoice</button>
         </form>
-      </section>
+      </section> : null}
       {error || message ? <p role={error ? "alert" : "status"}>{error || message}</p> : null}
       <section className="page-card" style={{ overflowX: "auto" }}>
         <h2 className="panel-title">Supplier invoice register</h2>
         <RecordActions records={supplierInvoices} selectedRecords={supplierInvoices.filter((invoice) => selectedIds.includes(invoice.id))} recordName="supplier-invoices"
+          onAdd={() => setFormOpen(true)} addLabel="Record invoice"
           formatPdfRecord={(invoice) => ({
             Invoice: invoice.number, Supplier: invoice.supplier, Date: invoice.date,
             "Purchase order": invoice.purchaseOrderNumber,

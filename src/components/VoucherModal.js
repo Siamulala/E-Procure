@@ -2,10 +2,12 @@ import React, { useEffect } from "react";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
 import CompanyLogo from "./CompanyLogo";
+import { getCompanyDetails } from "../utils/companyBrand";
 import "../styles/VoucherModal.css";
 
 export default function VoucherModal({ type, document, onClose }) {
   const { suppliers, items } = useInventory();
+  const company = getCompanyDetails();
 
   useEffect(() => {
     if (!document) return undefined;
@@ -49,7 +51,7 @@ export default function VoucherModal({ type, document, onClose }) {
           <header className="voucher-heading">
             <div>
               <CompanyLogo className="voucher-company-logo" />
-              <h2 id="voucher-title">Easy-Procure Ltd.</h2>
+              <h2 id="voucher-title">{company.name}</h2>
               <p>Procurement &amp; Supply Chain Division · Nairobi, Kenya</p>
             </div>
             <div className="voucher-reference">

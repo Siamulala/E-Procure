@@ -6,6 +6,7 @@ import Sidebar from './components/Sidebar';
 import Inventory from './pages/Inventory';
 import Settings from './pages/Settings';
 import { InventoryProvider } from './contexts/InventoryContext';
+import { chartColor, getTheme, THEMES } from './utils/themes';
 
 jest.mock('react-chartjs-2', () => ({
   Pie: () => <div data-testid="pie-chart" />,
@@ -30,7 +31,7 @@ test('redirects authenticated users to the single analytics dashboard from the h
 
   render(<App />);
 
-  expect(screen.getByRole('heading', { name: 'Inventory Dashboard' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
 });
 
 test('shows profile actions in the navbar for signed-in users', () => {
@@ -102,9 +103,9 @@ test('Inventory beside Dashboard opens nested purchase, supplier, and stock fold
 });
 
 test.each([
-  ['/inventory/stock-in', 'Stock In', 'Record stock in'],
-  ['/inventory/stock-out', 'Stock Out', 'Record stock out'],
-])('opens the %s inventory submenu', async (path, title, actionHeading) => {
+  ['/inventory/stock-in', 'Stock In', 'Record Stock In', 'Record stock in'],
+  ['/inventory/stock-out', 'Stock Out', 'Record Stock Out', 'Record stock out'],
+])('opens the %s inventory submenu', async (path, title, actionLabel, actionHeading) => {
   localStorage.setItem(
     'user',
     JSON.stringify({ name: 'Admin', email: 'admin@easyprocure.com', role: 'Admin', password: 'admin' })
@@ -114,6 +115,8 @@ test.each([
   render(<App />);
 
   expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: actionLabel }));
   expect(screen.getByRole('heading', { name: actionHeading })).toBeInTheDocument();
 });
 
@@ -131,6 +134,129 @@ test('admin can remove a menu from a role', () => {
 
   expect(screen.getByLabelText('Purchase Orders')).not.toBeChecked();
   expect(JSON.parse(localStorage.getItem('roleMenuPermissions')).Staff).not.toContain('/inventory/purchase-orders');
+});
+
+test('admin can delete a local user without it returning on login', () => {
+  const admin = { name: 'Admin', email: 'admin@easyprocure.com', role: 'Admin' };
+  const other = { name: 'Other user', email: 'lucas.obadoh@easyprocure.com', role: 'Staff' };
+  localStorage.setItem('users', JSON.stringify([admin, other]));
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const { unmount } = render(<InventoryProvider><Settings user={admin} setUser={jest.fn()} /></InventoryProvider>);
+
+  expect(screen.getByRole('button', { name: 'Delete Admin' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Other user' }));
+  expect(screen.getByText('Other user')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Other user' }));
+  expect(screen.queryByText('Other user')).not.toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem('users'))).toEqual([admin]);
+  confirm.mockRestore();
+  unmount();
+
+  render(<App />);
+  expect(screen.getByText(/Administrator login/i)).toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem('users')).some((entry) => entry.email === other.email)).toBe(false);
+});
+
+test('non-admin users cannot manage users', () => {
+  render(<InventoryProvider><Settings user={{ name: 'Staff', role: 'Staff' }} setUser={jest.fn()} /></InventoryProvider>);
+  expect(screen.queryByRole('heading', { name: 'Manage Users' })).not.toBeInTheDocument();
+});
+
+test('saving a profile preserves the signed-in account identity', () => {
+  const user = { name: 'Admin', email: 'admin@example.com', role: 'Admin' };
+  localStorage.setItem('users', JSON.stringify([user]));
+  const setUser = jest.fn();
+  const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
+  render(<InventoryProvider><Settings user={user} setUser={setUser} /></InventoryProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
+  expect(setUser).toHaveBeenCalledWith(expect.objectContaining({ email: user.email }));
+  alert.mockRestore();
+});
+
+test('settings subfolders retain access restrictions and update local account preferences', () => {
+  const user = { name: 'Person', email: 'person@example.com', role: 'Staff', password: 'old-password' };
+  localStorage.setItem('users', JSON.stringify([user]));
+  localStorage.setItem('user', JSON.stringify(user));
+  window.history.pushState({}, '', '/settings/privacy');
+  const { unmount } = render(<App />);
+  expect(screen.getByRole('button', { name: /Settings/ })).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'wrong' } });
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'new-password' } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'new-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  expect(screen.getByRole('status')).toHaveTextContent('current password is incorrect');
+  fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'old-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+  expect(screen.getByRole('status')).toHaveTextContent('Password updated successfully');
+  expect(JSON.parse(localStorage.getItem('users'))[0].password).toBe('new-password');
+  fireEvent.click(screen.getByRole('link', { name: 'Accessibility' }));
+  fireEvent.change(screen.getByLabelText('Contrast'), { target: { value: 'high' } });
+  expect(document.querySelector('.app-shell')).toHaveClass('contrast-high');
+  fireEvent.click(screen.getByRole('link', { name: 'Appearance' }));
+  fireEvent.change(screen.getByLabelText('Font'), { target: { value: 'georgia' } });
+  expect(document.querySelector('.app-shell')).toHaveClass('font-georgia');
+  unmount();
+  window.history.replaceState({}, '', '/');
+}, 30000);
+
+test('settings subfolders cannot bypass settings menu permissions', () => {
+  localStorage.setItem('user', JSON.stringify({ name: 'Staff', email: 'staff@example.com', role: 'Staff' }));
+  localStorage.setItem('roleMenuPermissions', JSON.stringify({ Staff: ['/inventory/dashboard'] }));
+  window.history.pushState({}, '', '/settings/privacy');
+  const { unmount } = render(<App />);
+  expect(screen.getByRole('alert')).toHaveTextContent('Your role does not have permission');
+  unmount();
+  window.history.replaceState({}, '', '/');
+});
+
+test('theme preferences follow each account across pages and browser reloads', () => {
+  const firstUser = { name: 'First', email: 'first@example.com', role: 'Staff' };
+  const secondUser = { name: 'Second', email: 'second@example.com', role: 'Staff' };
+  localStorage.setItem('user', JSON.stringify(firstUser));
+  window.history.pushState({}, '', '/settings/appearance');
+  const first = render(<App />);
+  expect(screen.getByLabelText('Color theme')).toHaveValue('white');
+  for (const color of ['navy', 'teal', 'orange', 'red', 'pink', 'slate']) {
+    fireEvent.change(screen.getByLabelText('Color theme'), { target: { value: color } });
+    expect(first.container.querySelector('.app-shell')).toHaveClass(`theme-${color}`);
+    expect(localStorage.getItem('user-theme:local:email:first@example.com')).toBe(color);
+  }
+  fireEvent.change(screen.getByLabelText('Color theme'), { target: { value: 'green' } });
+  expect(first.container.querySelector('.app-shell')).toHaveClass('theme-green');
+  fireEvent.click(screen.getByRole('link', { name: /Support/ }));
+  expect(first.container.querySelector('.app-shell')).toHaveClass('theme-green');
+  first.unmount();
+
+  localStorage.setItem('user', JSON.stringify(secondUser));
+  window.history.pushState({}, '', '/settings/appearance');
+  const second = render(<App />);
+  expect(screen.getByLabelText('Color theme')).toHaveValue('white');
+  fireEvent.change(screen.getByLabelText('Color theme'), { target: { value: 'purple' } });
+  expect(second.container.querySelector('.app-shell')).toHaveClass('theme-purple');
+  second.unmount();
+
+  localStorage.setItem('user', JSON.stringify(firstUser));
+  const restored = render(<App />);
+  expect(screen.getByLabelText('Color theme')).toHaveValue('green');
+  expect(restored.container.querySelector('.app-shell')).toHaveClass('theme-green');
+  restored.unmount();
+  window.history.replaceState({}, '', '/');
+}, 30000);
+
+test('chart colors change only when needed to contrast with the theme', () => {
+  const luminance = (hex) => [1, 3, 5].map((index) => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const orange = '#d97706';
+  expect(chartColor(orange, getTheme('green').surface)).toBe(orange);
+  expect(chartColor(orange, getTheme('navy').surface)).not.toBe(orange);
+  expect(chartColor('#2563eb', getTheme('navy').surface)).toBe('#2563eb');
+  for (const { surface } of THEMES) {
+    for (const original of ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#a5b4fc', '#f59e0b', '#dc2626']) {
+      expect((luminance(surface) + 0.05) / (luminance(chartColor(original, surface)) + 0.05)).toBeGreaterThanOrEqual(3);
+    }
+  }
 });
 
 test('restricted roles cannot open a menu through its direct URL', async () => {
@@ -175,7 +301,7 @@ test('allows a user to reset their password using an emailed verification code',
   fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'newpassword123' } });
   fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
-  expect(screen.getByRole('heading', { name: 'Inventory Dashboard' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   if (originalFetch) global.fetch = originalFetch;
   else delete global.fetch;
 });

@@ -5,36 +5,130 @@ import {
 import PrintHeader from "../components/PrintHeader";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
+import { chartColor, getTheme } from "../utils/themes";
 import "../styles/Pages.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const COLORS = ["#2563eb", "#0f766e", "#d97706", "#7c3aed", "#db2777", "#0891b2"];
+const COMPARED_ITEMS = [
+  { key: "xponRouters", name: "Xpon Routers" },
+  { key: "dropCables", name: "Drop Cables" },
+  { key: "adssCables", name: "Adss Cables" },
+];
+const ADSS_CORE_ITEMS = [
+  { key: "adssCore8Quantity", core: 8, name: "ADSS 8 core" },
+  { key: "adssCore12Quantity", core: 12, name: "ADSS 12 core" },
+  { key: "adssCore24Quantity", core: 24, name: "ADSS 24 core" },
+  { key: "adssCore48Quantity", core: 48, name: "ADSS 48 core" },
+];
 const chartTick = (value) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const formatPercent = (value) => new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value);
+const formatQuantity = (value) => new Intl.NumberFormat("en", { maximumFractionDigits: 3 }).format(value);
+const isAdssCableRecord = (record, itemCategories) => /\badss\b/i.test(
+  `${record.item || ""} ${record.sku || ""} ${record.category || itemCategories.get(record.itemId) || ""}`
+);
+const getAdssCoreCount = (record, itemCategories) => {
+  const match = `${record.item || ""} ${record.sku || ""} ${record.category || itemCategories.get(record.itemId) || ""}`.match(
+    /\b(8|12|24|48)\s*-?\s*cores?\b|\b(8|12|24|48)\s*c\b|\bcore\s*(8|12|24|48)\b/i
+  );
+  return Number(match?.[1] || match?.[2] || match?.[3]) || 0;
+};
+const matchesComparedItem = (record, item, itemCategories) => {
+  const name = String(record.item || "");
+  const isRouter = /\bxpon\b/i.test(name) && /\brouters?\b/i.test(name);
+  const isDropCable = /\bdrop\b/i.test(name) && /\bcables?\b/i.test(name);
+  if (item.key === "xponRouters") return isRouter;
+  if (item.key === "dropCables") return isDropCable;
+  return !isRouter && !isDropCable && isAdssCableRecord(record, itemCategories);
+};
+const getQuantityComparisonItem = (record, itemCategories) => {
+  if (!isAdssCableRecord(record, itemCategories)) return undefined;
+  const core = getAdssCoreCount(record, itemCategories);
+  return ADSS_CORE_ITEMS.find((item) => item.core === core);
+};
 
-export default function InventoryDashboard() {
-  const { items, purchaseTransactions, stockMovements } = useInventory();
+export default function InventoryDashboard({ theme = "white" }) {
+  const surface = getTheme(theme).surface;
+  const chartColors = useMemo(() => COLORS.map((color) => chartColor(color, surface)), [surface]);
+  const comparisonColor = chartColor("#a5b4fc", surface);
+  const { items, suppliers, purchaseTransactions, stockMovements } = useInventory();
   const currentYear = String(new Date().getFullYear());
   const years = [...new Set([currentYear, ...purchaseTransactions.map((row) => row.date.slice(0, 4)), ...stockMovements.map((row) => row.date.slice(0, 4))])]
     .filter((year) => /^\d{4}$/.test(year)).sort((a, b) => b.localeCompare(a));
   const [year, setYear] = useState(currentYear);
-  const [itemId, setItemId] = useState("");
+  const [month, setMonth] = useState("");
+  const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [selectedMaterial, setSelectedMaterial] = useState("");
+  const [showActionMenu, setShowActionMenu] = useState(false);
 
-  const purchases = purchaseTransactions.filter((row) => row.date.startsWith(`${year}-`));
+  const period = month ? `${MONTHS[Number(month) - 1]} ${year}` : year;
+  const periodPrefix = month ? `${year}-${month}-` : `${year}-`;
+  const itemCategories = new Map(items.map((item) => [item.id, item.category]));
+  const supplierIdsByName = new Map();
+  const rememberSupplierName = (name, id) => {
+    const key = String(name || "").trim().toLowerCase();
+    if (!key || !id) return;
+    if (!supplierIdsByName.has(key)) supplierIdsByName.set(key, new Set());
+    supplierIdsByName.get(key).add(id);
+  };
+  suppliers.forEach((supplier) => rememberSupplierName(supplier.name, supplier.id));
+  purchaseTransactions.forEach((row) => rememberSupplierName(row.supplier, row.supplierId));
+  const supplierKey = (row) => {
+    if (row.supplierId) return `id:${row.supplierId}`;
+    const name = String(row.supplier || "").trim().toLowerCase();
+    const ids = supplierIdsByName.get(name);
+    return ids?.size === 1 ? `id:${[...ids][0]}` : `name:${name}`;
+  };
+  const supplierOptions = new Map(suppliers.map((supplier) => [
+    `id:${supplier.id}`, `${supplier.name}${supplier.archived ? " (Archived)" : ""} (${supplier.id})`,
+  ]));
+  purchaseTransactions.forEach((row) => {
+    const key = supplierKey(row);
+    if (!supplierOptions.has(key)) {
+      const name = row.supplier || "Unspecified supplier";
+      supplierOptions.set(key, row.supplierId ? `${name} (${row.supplierId})` : `${name} (unlinked)`);
+    }
+  });
+  if (selectedSupplier && !supplierOptions.has(selectedSupplier)) {
+    supplierOptions.set(selectedSupplier, "Selected supplier (no longer available)");
+  }
+  const supplierLabel = selectedSupplier ? supplierOptions.get(selectedSupplier) : "All suppliers";
+  const matchesSupplier = (row) => !selectedSupplier || supplierKey(row) === selectedSupplier;
+  const purchases = purchaseTransactions.filter((row) => row.date.startsWith(periodPrefix) && matchesSupplier(row));
+  const materialKey = (row) => row.itemId
+    ? `id:${row.itemId}`
+    : `unlinked:${JSON.stringify([String(row.item || "").trim().toLowerCase(), String(row.sku || "").trim().toLowerCase()])}`;
+  const materialOptions = new Map(items.map((item) => [`id:${item.id}`, `${item.name}${item.sku ? ` (${item.sku})` : ""} [${item.id}]`]));
+  purchaseTransactions.forEach((row) => {
+    const key = materialKey(row);
+    if (!materialOptions.has(key)) materialOptions.set(key, `${row.item || "Unspecified item"}${row.sku ? ` (${row.sku})` : ""}${row.itemId ? ` [${row.itemId}]` : " (unlinked)"}`);
+  });
+  if (selectedMaterial && !materialOptions.has(selectedMaterial)) materialOptions.set(selectedMaterial, "Selected item (no longer available)");
+  const materialPurchases = purchases.filter((row) => !selectedMaterial || materialKey(row) === selectedMaterial);
+  const materialMonthly = MONTHS.map((name, index) => {
+    const prefix = `${year}-${String(index + 1).padStart(2, "0")}-`;
+    return { month: name, total: materialPurchases.filter((row) => row.date.startsWith(prefix)).reduce((sum, row) => sum + Number(row.total), 0) };
+  }).filter((_, index) => !month || index + 1 === Number(month));
+  const comparedItemRecords = stockMovements
+    .filter((movement) => movement.movementType === "in"
+      && movement.isPurchase
+      && movement.date.startsWith(periodPrefix)
+      && matchesSupplier(movement)
+      && COMPARED_ITEMS.some((item) => matchesComparedItem(movement, item, itemCategories)))
+    .sort((a, b) => b.date.localeCompare(a.date) || String(a.item).localeCompare(String(b.item)));
+  const quantityComparisonRecords = stockMovements
+    .filter((movement) => movement.movementType === "in"
+      && movement.isPurchase
+      && movement.date.startsWith(periodPrefix)
+      && matchesSupplier(movement)
+      && getQuantityComparisonItem(movement, itemCategories))
+    .sort((a, b) => b.date.localeCompare(a.date) || String(a.item).localeCompare(String(b.item)));
   const previousYear = String(Number(year) - 1);
   const previousPurchases = Number(previousYear) >= 2026
-    ? purchaseTransactions.filter((row) => row.date.startsWith(`${previousYear}-`))
+    ? purchaseTransactions.filter((row) => row.date.startsWith(month ? `${previousYear}-${month}-` : `${previousYear}-`) && matchesSupplier(row))
     : [];
   const hasPreviousPurchases = previousPurchases.length > 0;
   const annualTotal = purchases.reduce((sum, row) => sum + Number(row.total), 0);
-  const activeSuppliers = new Set(purchases.map((row) => row.supplier).filter(Boolean)).size;
-  const lowStock = items.filter((item) => !item.archived && Number(item.stock) <= Number(item.reorderLevel)).length;
-  const itemOptions = useMemo(() => {
-    const items = new Map();
-    purchases.forEach((row) => items.set(row.itemId || row.sku || row.item, row.item));
-    return [...items].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [purchases]);
-  const chosenItemId = itemOptions.some(([id]) => id === itemId) ? itemId : itemOptions[0]?.[0] || "";
   const monthly = MONTHS.map((month, index) => {
     const monthKey = `${year}-${String(index + 1).padStart(2, "0")}`;
     const rows = purchases.filter((row) => row.date.startsWith(`${monthKey}-`));
@@ -43,107 +137,252 @@ export default function InventoryDashboard() {
       total: rows.reduce((sum, row) => sum + Number(row.total), 0),
       previous: previousPurchases.filter((row) => row.date.startsWith(`${previousYear}-${String(index + 1).padStart(2, "0")}-`))
         .reduce((sum, row) => sum + Number(row.total), 0),
-      item: rows.filter((row) => (row.itemId || row.sku || row.item) === chosenItemId)
-        .reduce((sum, row) => sum + Number(row.total), 0),
+      ...Object.fromEntries(COMPARED_ITEMS.map((item) => [
+        item.key,
+        comparedItemRecords
+          .filter((row) => row.date.startsWith(`${monthKey}-`)
+            && matchesComparedItem(row, item, itemCategories))
+          .reduce((sum, row) => sum + Number(row.quantity) * Number(row.unitCost), 0),
+      ])),
+      ...Object.fromEntries(ADSS_CORE_ITEMS.map(({ key }) => [
+        key,
+        quantityComparisonRecords
+          .filter((row) => row.date.startsWith(`${monthKey}-`)
+            && getQuantityComparisonItem(row, itemCategories)?.key === key)
+          .reduce((sum, row) => sum + Number(row.quantity), 0),
+      ])),
     };
   });
+  const visibleMonthly = month ? monthly.filter((_, index) => index + 1 === Number(month)) : monthly;
+  const adssCoreQuantityTotals = ADSS_CORE_ITEMS.map((item) => ({
+    ...item,
+    total: monthly.reduce((sum, row) => sum + row[item.key], 0),
+  }));
+  const topAdssCore = adssCoreQuantityTotals.reduce(
+    (top, item) => item.total > top.total ? item : top,
+    adssCoreQuantityTotals[0]
+  );
   const supplierTotals = new Map();
-  purchases.forEach((row) => supplierTotals.set(row.supplier, (supplierTotals.get(row.supplier) || 0) + Number(row.total)));
-  const supplierData = [...supplierTotals].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+  purchases.forEach((row) => {
+    const key = supplierKey(row);
+    supplierTotals.set(key, (supplierTotals.get(key) || 0) + Number(row.total));
+  });
+  const supplierData = [...supplierTotals].map(([key, total]) => ({ key, name: supplierOptions.get(key), total })).sort((a, b) => b.total - a.total);
   const categoryTotals = new Map();
   purchases.forEach((row) => categoryTotals.set(row.category, (categoryTotals.get(row.category) || 0) + Number(row.total)));
   const categoryData = [...categoryTotals].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
 
-  const selectedItemName = itemOptions.find(([id]) => id === chosenItemId)?.[1];
-  const peakMonth = monthly.reduce((peak, row) => row.total > peak.total ? row : peak, monthly[0]);
-  const itemTotal = monthly.reduce((sum, row) => sum + row.item, 0);
-  const peakItemMonth = monthly.reduce((peak, row) => row.item > peak.item ? row : peak, monthly[0]);
+  const itemTotals = COMPARED_ITEMS.map((item) => ({
+    ...item,
+    total: monthly.reduce((sum, row) => sum + row[item.key], 0),
+  }));
+  const comparedItemTotal = itemTotals.reduce((sum, item) => sum + item.total, 0);
+  const topItem = itemTotals.reduce((top, item) => item.total > top.total ? item : top, itemTotals[0]);
+  const peakMonth = visibleMonthly.reduce((peak, row) => row.total > peak.total ? row : peak, visibleMonthly[0]);
+  const peakItemMonth = visibleMonthly.reduce((peak, row) => row[topItem.key] > peak[topItem.key] ? row : peak, visibleMonthly[0]);
   const topSupplier = supplierData[0];
 
   return (
     <div className="page-shell page-content procurement-dashboard">
-      <PrintHeader title="Inventory Dashboard" subtitle="Procurement and stock at a glance." />
+      <PrintHeader title="Dashboard" subtitle="Procurement and stock at a glance." />
       <section className="procurement-dashboard__toolbar">
-        <div><p className="procurement-dashboard__eyebrow">PROCUREMENT OVERVIEW</p><p className="panel-copy">Purchases by Stock In date · {year}</p></div>
-        <label className="no-print">Year <select className="input-field" value={year} onChange={(event) => setYear(event.target.value)}>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <div><p className="procurement-dashboard__eyebrow">PROCUREMENT OVERVIEW</p></div>
+        <div className="procurement-dashboard__filters no-print">
+          <label>Year <select className="input-field" value={year} onChange={(event) => setYear(event.target.value)}>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>Period <select className="input-field" value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Annual</option>{MONTHS.map((name, index) => <option key={name} value={String(index + 1).padStart(2, "0")}>{name}</option>)}</select></label>
+          <div className="dashboard-actions">
+            <button type="button" className="dashboard-actions-toggle" onClick={() => setShowActionMenu(!showActionMenu)} title="More options">⋯</button>
+            {showActionMenu && (
+              <div className="dashboard-actions-menu">
+                <button type="button" onClick={() => { window.print(); setShowActionMenu(false); }} className="dashboard-action-item">Print</button>
+                <button type="button" onClick={() => { navigator.share?.({ title: "Dashboard Report", text: "Check out this dashboard" }).catch(() => alert("Share not supported")); setShowActionMenu(false); }} className="dashboard-action-item">Share</button>
+                <button type="button" onClick={() => { const element = document.querySelector(".page-content"); if (element) { const html = element.innerHTML; const blob = new Blob([html], { type: "text/html" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `dashboard-${new Date().toISOString().slice(0,10)}.html`; a.click(); } setShowActionMenu(false); }} className="dashboard-action-item">Download</button>
+                <button type="button" onClick={() => { const url = window.location.href; navigator.clipboard.writeText(url); alert("Dashboard link copied!"); setShowActionMenu(false); }} className="dashboard-action-item">Copy</button>
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       <div className="procurement-dashboard__kpis">
         <section className="page-card procurement-dashboard__kpi procurement-dashboard__kpi--primary">
-          <p className="stat-title">Annual expenditure · {year}</p><strong className="procurement-dashboard__value">{formatKsh(annualTotal, true)}</strong>
-          <p className="panel-copy">Purchased Stock In, not payments or unreceived orders</p>
+          <p className="stat-title">{month ? "Monthly" : "Annual"} expenditure · {period}</p><strong className="procurement-dashboard__value">{formatKsh(annualTotal)}</strong>
         </section>
         <section className="page-card procurement-dashboard__kpi">
-          <p className="stat-title">Purchase receipt lines</p><strong className="procurement-dashboard__value">{purchases.length}</strong><p className="panel-copy">Received in {year}</p>
+          <p className="stat-title">Xpon routers expenditure</p><strong className="procurement-dashboard__value">{formatKsh(itemTotals.find((item) => item.key === "xponRouters").total)}</strong>
         </section>
         <section className="page-card procurement-dashboard__kpi">
-          <p className="stat-title">Suppliers</p><strong className="procurement-dashboard__value">{activeSuppliers}</strong><p className="panel-copy">With purchased receipts in {year}</p>
+          <p className="stat-title">ADSS cables expenditure</p><strong className="procurement-dashboard__value">{formatKsh(itemTotals.find((item) => item.key === "adssCables").total)}</strong>
         </section>
         <section className="page-card procurement-dashboard__kpi">
-          <p className="stat-title">Low stock items</p><strong className="procurement-dashboard__value">{lowStock}</strong><p className="panel-copy">Main-unit balance at or below reorder level</p>
+          <p className="stat-title">Drop cables expenditure</p><strong className="procurement-dashboard__value">{formatKsh(itemTotals.find((item) => item.key === "dropCables").total)}</strong>
         </section>
       </div>
 
       <div className="procurement-dashboard__charts">
+        <div className="procurement-dashboard__column">
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Monthly total expenditure</h2>
-          <p className="panel-copy">Received purchases · {year}{hasPreviousPurchases ? ` vs ${previousYear}` : " · no prior-year comparison available"}</p>
           {purchases.length || hasPreviousPurchases ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
-            <LineChart data={monthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /><Line type="monotone" dataKey="total" name={year} stroke="#2563eb" strokeWidth={3} />{hasPreviousPurchases ? <Line type="monotone" dataKey="previous" name={previousYear} stroke="#a5b4fc" strokeWidth={3} /> : null}</LineChart>
-          </ResponsiveContainer></div> : <p className="panel-copy">No purchased stock in {year}.</p>}
+            {month
+              ? <BarChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /><Bar dataKey="total" name={year} fill={chartColors[0]} />{hasPreviousPurchases ? <Bar dataKey="previous" name={previousYear} fill={comparisonColor} /> : null}</BarChart>
+              : <LineChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /><Line type="monotone" dataKey="total" name={year} stroke={chartColors[0]} strokeWidth={3} />{hasPreviousPurchases ? <Line type="monotone" dataKey="previous" name={previousYear} stroke={comparisonColor} strokeDasharray="5 5" strokeWidth={3} /> : null}</LineChart>}
+          </ResponsiveContainer></div> : <p className="panel-copy">No purchased stock in {period}.</p>}
           <div className="procurement-dashboard__insight">
             <strong>Purchase insight</strong>
             <p>{peakMonth.total > 0
-              ? `${peakMonth.month} was among the highest-spend months in ${year}, at ${formatKsh(peakMonth.total, true)}.${hasPreviousPurchases ? ` Recorded purchase value for the same month in ${previousYear} was ${formatKsh(peakMonth.previous, true)}.` : " No prior-year comparison is available."}`
-              : `No purchase value was recorded in ${year}, so there is no peak spending month.`}</p>
+              ? `${month ? `Purchase value in ${period} was` : `${peakMonth.month} was among the highest-spend months in ${year}, at`} ${formatKsh(peakMonth.total, true)}.${hasPreviousPurchases ? ` Recorded purchase value for the same month in ${previousYear} was ${formatKsh(peakMonth.previous, true)}.` : " No prior-year comparison is available."}`
+              : `No purchase value was recorded in ${period}, so there is no peak spending month.`}</p>
           </div>
-          <details><summary>Monthly values</summary><table className="data-table"><thead><tr><th>Month</th><th>{year}</th>{hasPreviousPurchases ? <th>{previousYear}</th> : null}</tr></thead><tbody>{monthly.map((row) => <tr key={row.month}><td>{row.month}</td><td>{formatKsh(row.total, true)}</td>{hasPreviousPurchases ? <td>{formatKsh(row.previous, true)}</td> : null}</tr>)}</tbody></table></details>
+          <details><summary>Monthly values</summary><table className="data-table"><thead><tr><th>Month</th><th>{year}</th>{hasPreviousPurchases ? <th>{previousYear}</th> : null}</tr></thead><tbody>{visibleMonthly.map((row) => <tr key={row.month}><td>{row.month}</td><td>{formatKsh(row.total, true)}</td>{hasPreviousPurchases ? <td>{formatKsh(row.previous, true)}</td> : null}</tr>)}</tbody></table></details>
         </section>
         <section className="page-card procurement-dashboard__chart">
-          <div className="panel-heading"><h2 className="panel-title">Monthly expenditure by item</h2>
-            <label className="no-print">Item <select className="input-field" value={chosenItemId} onChange={(event) => setItemId(event.target.value)} disabled={!itemOptions.length}>
-              {!itemOptions.length ? <option value="">No items</option> : itemOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select></label>
-          </div>
-          {selectedItemName ? <p className="panel-copy">{selectedItemName}</p> : null}
-          {selectedItemName ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
-            <LineChart data={monthly}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Line type="monotone" dataKey="item" name={selectedItemName} stroke="#0f766e" strokeWidth={3} /></LineChart>
-          </ResponsiveContainer></div> : <p className="panel-copy">No purchased items in {year}.</p>}
+          <h2 className="panel-title">Monthly quantity purchased by item</h2>
+          {quantityComparisonRecords.length ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+            {month
+              ? <BarChart data={adssCoreQuantityTotals}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis tickFormatter={formatQuantity} /><Tooltip formatter={(value) => formatQuantity(Number(value))} /><Bar dataKey="total" name="Quantity">{adssCoreQuantityTotals.map((item, index) => <Cell key={item.key} fill={chartColors[index + 2]} />)}</Bar></BarChart>
+              : <LineChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="month" /><YAxis tickFormatter={formatQuantity} /><Tooltip formatter={(value) => formatQuantity(Number(value))} /><Legend />{ADSS_CORE_ITEMS.map((item, index) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.name} stroke={chartColors[index + 2]} strokeWidth={3} />)}</LineChart>}
+          </ResponsiveContainer></div> : <p className="panel-copy">No purchased comparison-item records in {period}.</p>}
           <div className="procurement-dashboard__insight">
-            <strong>Item insight</strong>
-            <p>{selectedItemName && itemTotal > 0 && annualTotal > 0
-              ? `${selectedItemName} accounted for ${formatKsh(itemTotal, true)} (${formatPercent(itemTotal / annualTotal * 100)}% of ${year} purchase value). ${peakItemMonth.month} was among its highest-spend months at ${formatKsh(peakItemMonth.item, true)}.`
-              : `No purchase value is available for the selected item in ${year}.`}</p>
+            <strong>ADSS core quantity comparison</strong>
+            <p>{quantityComparisonRecords.length && topAdssCore.total > 0
+              ? `${topAdssCore.name} had the highest purchased quantity among these ADSS cable types in ${period}, at ${formatQuantity(topAdssCore.total)}.`
+              : `No ADSS core cable purchase quantities were recorded in ${period}.`}</p>
           </div>
-          {selectedItemName ? <details><summary>Item monthly values</summary><table className="data-table"><thead><tr><th>Month</th><th>{selectedItemName}</th></tr></thead><tbody>{monthly.map((row) => <tr key={row.month}><td>{row.month}</td><td>{formatKsh(row.item, true)}</td></tr>)}</tbody></table></details> : null}
-        </section>
-        <section className="page-card procurement-dashboard__chart">
-          <h2 className="panel-title">Purchase expenditure by category</h2>
-          <p className="panel-copy">Purchased Stock In by receipt category · {year}</p>
-          {annualTotal > 0 ? <div className="analytics-chart" style={{ height: Math.max(280, categoryData.length * 35) }}><ResponsiveContainer width="100%" height="100%">
-            <PieChart><Pie data={categoryData} dataKey="total" nameKey="name" outerRadius="75%">{categoryData.map((row, index) => <Cell key={row.name} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /></PieChart>
-          </ResponsiveContainer></div> : <p className="panel-copy">No category purchase value in {year}.</p>}
-          <div className="procurement-dashboard__insight">
-            <strong>Category insight</strong>
-            <p>{categoryData.length && annualTotal > 0
-              ? `${categoryData[0].name} was among the highest-value categories in ${year}, with ${formatKsh(categoryData[0].total, true)} (${formatPercent(categoryData[0].total / annualTotal * 100)}% of purchase value).`
-              : `No category purchase value is available for ${year}.`}</p>
-          </div>
-          {categoryData.length ? <details><summary>Category values</summary><table className="data-table"><thead><tr><th>Category</th><th>Total</th></tr></thead><tbody>{categoryData.map((row) => <tr key={row.name}><td>{row.name}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details> : null}
+          {quantityComparisonRecords.length ? <details>
+            <summary>Total ADSS quantities</summary>
+            <table className="data-table" aria-label="Total purchased ADSS quantities by core">
+              <thead><tr><th>ADSS cable type</th><th>Total quantity purchased</th></tr></thead>
+              <tbody>{adssCoreQuantityTotals.map((item) => <tr key={item.key}><td>{item.name}</td><td>{formatQuantity(item.total)}</td></tr>)}</tbody>
+            </table>
+          </details> : null}
+          {quantityComparisonRecords.length ? <details>
+            <summary>Monthly quantities</summary>
+            <table className="data-table" aria-label="Monthly item purchase quantities">
+              <thead><tr><th>Month</th>{ADSS_CORE_ITEMS.map((item) => <th key={item.key}>{item.name}</th>)}</tr></thead>
+              <tbody>{visibleMonthly.map((row) => <tr key={row.month}><td>{row.month}</td>{ADSS_CORE_ITEMS.map((item) => <td key={item.key}>{formatQuantity(row[item.key])}</td>)}</tr>)}</tbody>
+            </table>
+          </details> : null}
+          <details>
+            <summary>Comparison inventory records</summary>
+            <table className="data-table" aria-label="Purchased comparison inventory records">
+              <thead><tr><th>Date</th><th>Compared item</th><th>Inventory item</th><th>Quantity</th><th>UOM</th><th>Supplier</th></tr></thead>
+              <tbody>
+                {quantityComparisonRecords.map((record) => (
+                  <tr key={record.id}>
+                    <td>{record.date}</td>
+                    <td>{getQuantityComparisonItem(record, itemCategories)?.name}</td>
+                    <td>{record.item}</td>
+                    <td>{formatQuantity(Number(record.quantity))}</td>
+                    <td>{record.uom}</td>
+                    <td>{record.supplier || "—"}</td>
+                  </tr>
+                ))}
+                {!quantityComparisonRecords.length ? <tr><td colSpan="6">No purchased comparison-item records in {period}.</td></tr> : null}
+              </tbody>
+            </table>
+          </details>
         </section>
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Supplier expenditure</h2>
-          {supplierData.length ? <div className="analytics-chart" style={{ height: Math.max(280, supplierData.length * 35) }}><ResponsiveContainer width="100%" height="100%">
-            <BarChart data={supplierData} layout="vertical" margin={{ left: 16 }}><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" tickFormatter={chartTick} /><YAxis dataKey="name" type="category" width={120} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Bar dataKey="total" name="Expenditure">{supplierData.map((row, index) => <Cell key={row.name} fill={COLORS[index % COLORS.length]} />)}</Bar></BarChart>
-          </ResponsiveContainer></div> : <p className="panel-copy">No supplier expenditure in {year}.</p>}
+          <label className="no-print">Supplier <select className="input-field" value={selectedSupplier} onChange={(event) => setSelectedSupplier(event.target.value)}><option value="">All suppliers</option>{[...supplierOptions].map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+          <p className="panel-copy">{supplierLabel} · {period}. Supplier selection filters the entire dashboard.</p>
+          {purchases.length ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+            <BarChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Bar dataKey="total" name="Expenditure" fill={chartColors[0]} /></BarChart>
+          </ResponsiveContainer></div> : <p className="panel-copy">No supplier expenditure in {period}.</p>}
           <div className="procurement-dashboard__insight">
             <strong>Supplier insight</strong>
-            <p>{topSupplier && annualTotal > 0
-              ? `${topSupplier.name || "Unspecified supplier"} was among the highest-value suppliers in ${year}, with ${formatKsh(topSupplier.total, true)} (${formatPercent(topSupplier.total / annualTotal * 100)}% of purchase value). Review this share when considering supplier concentration.`
-              : `No supplier purchase value is available for ${year}.`}</p>
+            <p>{selectedSupplier && annualTotal > 0
+              ? `${supplierLabel} accounted for ${formatKsh(annualTotal, true)} in ${period}.${month ? "" : ` ${peakMonth.month} was its highest-spend month at ${formatKsh(peakMonth.total, true)}.`}`
+              : topSupplier && annualTotal > 0
+                ? `${topSupplier.name || "Unspecified supplier"} was among the highest-value suppliers in ${period}, with ${formatKsh(topSupplier.total, true)} (${formatPercent(topSupplier.total / annualTotal * 100)}% of purchase value). Review this share when considering supplier concentration.`
+              : `No supplier purchase value is available for ${period}.`}</p>
           </div>
-          {supplierData.length ? <details><summary>Supplier values</summary><table className="data-table"><thead><tr><th>Supplier</th><th>Total</th></tr></thead><tbody>{supplierData.map((row) => <tr key={row.name}><td>{row.name}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details> : null}
+          <details><summary>Monthly supplier values</summary><table className="data-table" aria-label="Monthly supplier expenditure"><thead><tr><th>Month</th><th>Expenditure</th></tr></thead><tbody>{visibleMonthly.map((row) => <tr key={row.month}><td>{row.month}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details>
+          {supplierData.length ? <details><summary>Supplier values</summary><table className="data-table"><thead><tr><th>Supplier</th><th>Total</th></tr></thead><tbody>{supplierData.map((row) => <tr key={row.key}><td>{row.name}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details> : null}
+          <details>
+            <summary>Supplier inventory records</summary>
+            <div className="table-scroll">
+              <table className="data-table" aria-label="Supplier inventory records">
+                <thead><tr><th>Date</th><th>Item</th><th>Supplier</th><th>Quantity</th><th>UOM</th><th>Unit cost</th><th>Amount</th></tr></thead>
+                <tbody>
+                  {[...purchases].sort((a, b) => b.date.localeCompare(a.date)).map((row) => (
+                    <tr key={row.id}><td>{row.date}</td><td>{row.item}</td><td>{row.supplier || "—"}</td><td>{formatQuantity(Number(row.quantity))}</td><td>{row.uom}</td><td>{formatKsh(row.amount, true)}</td><td>{formatKsh(row.total, true)}</td></tr>
+                  ))}
+                  {!purchases.length ? <tr><td colSpan="7">No purchased inventory records in {period}.</td></tr> : null}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </section>
+        </div>
+        <div className="procurement-dashboard__column">
+        <section className="page-card procurement-dashboard__chart">
+          <h2 className="panel-title">Monthly expenditure by item</h2>
+          {comparedItemTotal > 0 ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+            <PieChart><Pie data={itemTotals} dataKey="total" nameKey="name" innerRadius="45%" outerRadius="75%">{itemTotals.map((item, index) => <Cell key={item.key} fill={chartColors[index]} />)}</Pie><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /></PieChart>
+          </ResponsiveContainer></div> : <p className="panel-copy">No purchase value for these items in {period}.</p>}
+          <table className="data-table" aria-label="Selected period item expenditure"><thead><tr><th>Item</th><th>Amount</th></tr></thead><tbody>{itemTotals.map((item) => <tr key={item.key}><td>{item.name}</td><td>{formatKsh(item.total, true)}</td></tr>)}</tbody></table>
+          <div className="procurement-dashboard__insight">
+            <strong>Item insight</strong>
+            <p>{comparedItemTotal > 0
+              ? `${topItem.name} had the highest expenditure among these items in ${period}, at ${formatKsh(topItem.total, true)}.${month ? "" : ` ${peakItemMonth.month} was its highest-spend month at ${formatKsh(peakItemMonth[topItem.key], true)}.`}`
+              : `No purchase value is available for Xpon Routers, Drop Cables, or Adss Cables in ${period}.`}</p>
+          </div>
+          {comparedItemTotal > 0 ? <details><summary>Item monthly values</summary><table className="data-table"><thead><tr><th>Month</th>{COMPARED_ITEMS.map((item) => <th key={item.key}>{item.name}</th>)}</tr></thead><tbody>{visibleMonthly.map((row) => <tr key={row.month}><td>{row.month}</td>{COMPARED_ITEMS.map((item) => <td key={item.key}>{formatKsh(row[item.key], true)}</td>)}</tr>)}</tbody></table></details> : null}
+          <details>
+            <summary>Inventory records</summary>
+            <table className="data-table" aria-label="Purchased inventory records">
+              <thead><tr><th>Date</th><th>Item</th><th>Quantity</th><th>UOM</th><th>Supplier</th><th>Unit cost</th><th>Amount</th></tr></thead>
+              <tbody>
+                {comparedItemRecords.map((record) => {
+                  return (
+                    <tr key={record.id}>
+                      <td>{record.date}</td>
+                      <td>{record.item}</td>
+                      <td>{record.quantity}</td>
+                      <td>{record.uom}</td>
+                      <td>{record.supplier || "—"}</td>
+                      <td>{formatKsh(record.unitCost, true)}</td>
+                      <td>{formatKsh(Number(record.quantity) * Number(record.unitCost), true)}</td>
+                    </tr>
+                  );
+                })}
+                {!comparedItemRecords.length ? <tr><td colSpan="7">No purchased inventory records for these items in {period}.</td></tr> : null}
+              </tbody>
+            </table>
+          </details>
+        </section>
+        <section className="page-card procurement-dashboard__chart">
+          <h2 className="panel-title">Purchase expenditure by category</h2>
+          {annualTotal > 0 ? <div className="analytics-chart" style={{ height: Math.max(280, categoryData.length * 35) }}><ResponsiveContainer width="100%" height="100%">
+            <PieChart><Pie data={categoryData} dataKey="total" nameKey="name" outerRadius="75%">{categoryData.map((row, index) => <Cell key={row.name} fill={chartColors[index % chartColors.length]} />)}</Pie><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /></PieChart>
+          </ResponsiveContainer></div> : <p className="panel-copy">No category purchase value in {period}.</p>}
+          <div className="procurement-dashboard__insight">
+            <strong>Category insight</strong>
+            <p>{categoryData.length && annualTotal > 0
+              ? `${categoryData[0].name} was among the highest-value categories in ${period}, with ${formatKsh(categoryData[0].total, true)} (${formatPercent(categoryData[0].total / annualTotal * 100)}% of purchase value).`
+              : `No category purchase value is available for ${period}.`}</p>
+          </div>
+          {categoryData.length ? <details><summary>Category values</summary><table className="data-table"><thead><tr><th>Category</th><th>Total</th></tr></thead><tbody>{categoryData.map((row) => <tr key={row.name}><td>{row.name}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details> : null}
+        </section>
+        <section className="page-card procurement-dashboard__chart" aria-labelledby="material-purchase-title">
+          <h2 id="material-purchase-title" className="panel-title">Monthly material purchase</h2>
+          <div className="no-print" style={{ marginBottom: "12px" }}>
+            <label style={{ display: "inline-block", fontSize: "13px", fontWeight: "500", marginRight: "8px" }}>
+              <select className="input-field" value={selectedMaterial} onChange={(event) => setSelectedMaterial(event.target.value)} style={{ display: "inline-block", width: "auto", marginLeft: "4px" }}><option value="">All materials</option>{[...materialOptions].map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
+            </label>
+          </div>
+          {materialPurchases.length ? <div className="analytics-chart" role="img" aria-label={`Monthly material purchase expenditure ${materialMonthly.filter(d => d.total > 0).length > 1 ? 'line' : 'bar'} chart`}><ResponsiveContainer width="100%" height="100%">
+            {materialMonthly.filter(d => d.total > 0).length > 1 ? (
+              <LineChart data={materialMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Line type="monotone" dataKey="total" name="Expenditure" stroke={chartColors[0]} strokeWidth={3} /></LineChart>
+            ) : (
+              <BarChart data={materialMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Bar dataKey="total" name="Expenditure" fill={chartColors[0]} /></BarChart>
+            )}
+          </ResponsiveContainer></div> : <p className="panel-copy">No material purchases in {period}.</p>}
+          <details><summary>Monthly material values</summary><table className="data-table" aria-label="Monthly material purchase values"><thead><tr><th>Month</th><th>Expenditure</th></tr></thead><tbody>{materialMonthly.map((row) => <tr key={row.month}><td>{row.month}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details>
+        </section>
+        </div>
       </div>
     </div>
   );

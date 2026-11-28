@@ -1,4 +1,5 @@
 services:
+  # PostgreSQL (shared database for FastAPI)
   db:
     image: postgres:16
     environment:
@@ -12,10 +13,13 @@ services:
       retries: 10
     volumes:
       - alwen_postgres_data:/var/lib/postgresql/data
+    networks:
+      - eprocure
 
+  # FastAPI Backend (Alwen API)
   api:
     build:
-      context: ./api
+      context: ./backend/api
     environment:
       DATABASE_URL: postgresql+psycopg://alwen:${POSTGRES_PASSWORD}@db:5432/alwen
       ALWEN_PASSWORD_RESET_KEY: ${ALWEN_PASSWORD_RESET_KEY:-}
@@ -52,7 +56,26 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+    networks:
+      - eprocure
+
+  # Frontend (React)
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_ALWEN_API_URL=http://api:8000
+    depends_on:
+      - api
+    networks:
+      - eprocure
 
 volumes:
   alwen_postgres_data:
   alwen_uploads:
+
+networks:
+  eprocure:
+    driver: bridge

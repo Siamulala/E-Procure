@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "../styles/Pages.css";
-import { companyLogoDataUri } from "../utils/companyBrand";
+import { getCompanyLogoDataUri } from "../utils/companyBrand";
 import { formatPONumber, getPONumberSequence } from "../utils/purchaseOrderNumber";
 
 const buttonStyle = {
@@ -146,7 +146,7 @@ export default function Purchase({ purchases = [], setPurchases = () => {}, setI
         <body style="font-family:Arial, sans-serif; margin:24px; color:#1f2937;">
           <header style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:24px;">
             <div>
-              <img src="${companyLogoDataUri}" alt="Easy-Procure" style="display:block;width:240px;height:auto;margin-bottom:16px;" />
+              <img src="${getCompanyLogoDataUri()}" alt="Company logo" style="display:block;width:240px;height:auto;margin-bottom:16px;" />
               <h1 style="margin:0;">${companyDetails.name}</h1>
               <p style="margin:6px 0 0;">${companyDetails.address}</p>
               <p style="margin:4px 0 0;">${companyDetails.phone} | ${companyDetails.email}</p>

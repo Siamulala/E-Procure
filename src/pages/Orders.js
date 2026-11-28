@@ -1,6 +1,6 @@
 // src/pages/Orders.js
 import React, { useState } from "react";
-import { companyLogoDataUri } from "../utils/companyBrand";
+import { getCompanyLogoDataUri, getCompanyDetails } from "../utils/companyBrand";
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -62,7 +62,7 @@ export default function Orders({ orders, setOrders, user }) {
     const exportRow = (row) => {
         const headers = Object.keys(row);
         const csv = [
-            "Easy-Procure",
+            getCompanyDetails().name,
             "Purchase Order",
             "",
             headers.map(escapeCsv).join(","),
@@ -87,7 +87,7 @@ export default function Orders({ orders, setOrders, user }) {
               <head><meta charset="utf-8"><title>Purchase Order</title>
                 <style>body{font-family:Arial,sans-serif;color:#1e293b;margin:32px}img{width:240px;height:auto}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{text-align:left;padding:10px;border-bottom:1px solid #cbd5e1}th{width:30%;background:#f8fafc}</style>
               </head>
-              <body><img src="${companyLogoDataUri}" alt="Easy-Procure"><h1>Purchase Order</h1>
+              <body><img src="${getCompanyLogoDataUri()}" alt="Company logo"><h1>Purchase Order</h1>
                 <p>Generated: ${escapeHtml(new Date().toLocaleString())}</p>
                 <table>${details}</table>
               </body>
@@ -116,7 +116,7 @@ export default function Orders({ orders, setOrders, user }) {
         if (!w) return;
         w.document.write(`
                 <html><head><meta charset="utf-8"><title>Orders Report</title><style>body{font-family:Arial;margin:20px;color:#1e293b}img{width:240px;height:auto}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #ddd;padding:10px}th{background:#f0f0f0}</style></head><body>
-                <img src="${companyLogoDataUri}" alt="Easy-Procure">
+                <img src="${getCompanyLogoDataUri()}" alt="Company logo">
                 <h1>Orders Report</h1>
                 <p>Generated: ${escapeHtml(new Date().toLocaleString())}</p>
                 <table><tr><th>Department</th><th>Item</th><th>Quantity</th><th>Supplier</th><th>Status</th><th>Date</th></tr>

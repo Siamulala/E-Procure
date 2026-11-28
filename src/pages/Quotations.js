@@ -216,7 +216,7 @@ export default function Quotations() {
           </form>
         </section>
       ) : (
-        <p className="panel-copy no-print">Switch the demo role to Procurement on the Inventory Dashboard to record or select quotations.</p>
+        <p className="panel-copy no-print">Switch the demo role to Procurement on the Dashboard to record or select quotations.</p>
       )}
 
       {error || message ? <p className="no-print" role={error ? "alert" : "status"} style={{ color: error ? "#b91c1c" : "#15803d" }}>{error || message}</p> : null}

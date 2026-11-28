@@ -4,7 +4,7 @@ import AlwenAnalytics from "./AlwenAnalytics";
 import { alwenApiDownload, alwenApiRequest } from "../../services/alwenApi";
 
 jest.mock("react-chartjs-2", () => ({
-  Line: () => null,
+  Line: ({ data }) => <div data-testid="monthly-chart" data-color={data.datasets[0].borderColor} />,
   Bar: () => null,
   Doughnut: () => null
 }));
@@ -53,6 +53,14 @@ beforeEach(() => {
     if (path === "/categories") return Promise.resolve([]);
     return Promise.resolve(report);
   });
+});
+
+test("analytics chart retains a visible original color across themes", async () => {
+  const user = { role: "Finance", project_id: null };
+  const { rerender } = render(<AlwenAnalytics user={user} theme="blue" />);
+  expect(await screen.findByTestId("monthly-chart")).toHaveAttribute("data-color", "#2563eb");
+  rerender(<AlwenAnalytics user={user} theme="red" />);
+  expect(screen.getByTestId("monthly-chart")).toHaveAttribute("data-color", "#2563eb");
 });
 
 test("loads analytics, applies report filters, and exports filtered CSV", async () => {

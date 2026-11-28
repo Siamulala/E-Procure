@@ -404,7 +404,7 @@ export function InventoryProvider({ children }) {
     .filter((movement) => movement.movementType === "in" && movement.isPurchase)
     .map((movement) => ({
       id: movement.id, itemId: movement.itemId, date: movement.date, item: movement.item, sku: movement.sku,
-      supplier: movement.supplier, category: movement.category || items.find((item) => item.id === movement.itemId)?.category || "General Materials", quantity: movement.quantity,
+      supplierId: movement.supplierId, supplier: movement.supplier, category: movement.category || items.find((item) => item.id === movement.itemId)?.category || "General Materials", quantity: movement.quantity,
       uom: movement.uom, amount: movement.unitCost, total: movement.quantity * movement.unitCost,
       reference: movement.reference, notes: movement.notes,
     }));
@@ -965,26 +965,45 @@ export function InventoryProvider({ children }) {
     }
     const quantity = Number(updates.quantity);
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("Movement quantity must be greater than zero.");
-    const item = items.find((entry) => entry.id === movement.itemId);
-    if (!item) throw new Error("A stock movement item no longer exists.");
+    const previousItem = items.find((entry) => entry.id === movement.itemId);
+    if (!previousItem) throw new Error("A stock movement item no longer exists.");
+    const itemId = String(updates.itemId || movement.itemId);
+    const targetItem = items.find((entry) => entry.id === itemId);
+    if (!targetItem || (targetItem.archived && targetItem.id !== movement.itemId)) {
+      throw new Error("Choose an active inventory item.");
+    }
+    const item = normalizeItem({
+      ...targetItem,
+      name: updates.itemName ?? targetItem.name,
+      sku: updates.sku ?? targetItem.sku,
+    });
+    const itemDetailsChanged = item.name !== targetItem.name || item.sku !== targetItem.sku;
     const uom = normalizeUomName(updates.uom || item.uom);
     const stockUom = getStockUnit(item, uom);
     const quantityInStockUnit = convertItemQuantity(quantity, uom, stockUom, item);
-    const previousStockUom = movement.stockUom || item.uom;
+    const previousStockUom = movement.stockUom || previousItem.uom;
     const previousQuantity = Number(movement.quantityInStockUnit);
     if (!Number.isFinite(previousQuantity) || previousQuantity <= 0) throw new Error("The existing stock movement has an invalid quantity.");
-    const previousChange = movement.movementType === "in" ? previousQuantity : -previousQuantity;
-    const nextChange = movement.movementType === "in" ? quantityInStockUnit : -quantityInStockUnit;
-    const adjustments = new Map([[previousStockUom, -previousChange]]);
-    adjustments.set(stockUom, (adjustments.get(stockUom) || 0) + nextChange);
-    let updatedItem = item;
-    adjustments.forEach((adjustment, unit) => {
-      const balance = getStockBalance(item, unit);
-      const nextStock = balance + adjustment;
-      if (nextStock < -1e-9) {
-        throw new Error(`This change would make the stock balance for ${item.name} negative. Only ${balance} ${unit} currently remains.`);
-      }
-      updatedItem = updateStockBalance(updatedItem, unit, Math.max(0, nextStock));
+    const movementDirection = movement.movementType === "in" ? 1 : -1;
+    const adjustmentsByItem = new Map();
+    const addAdjustment = (adjustedItemId, unit, quantityAdjustment) => {
+      const adjustments = adjustmentsByItem.get(adjustedItemId) || new Map();
+      adjustments.set(unit, (adjustments.get(unit) || 0) + quantityAdjustment);
+      adjustmentsByItem.set(adjustedItemId, adjustments);
+    };
+    addAdjustment(previousItem.id, previousStockUom, -movementDirection * previousQuantity);
+    addAdjustment(item.id, stockUom, movementDirection * quantityInStockUnit);
+    const updatedItems = items.map((entry) => {
+      let updated = entry.id === item.id ? item : entry;
+      adjustmentsByItem.get(entry.id)?.forEach((adjustment, unit) => {
+        const balance = getStockBalance(updated, unit);
+        const nextStock = balance + adjustment;
+        if (nextStock < -1e-9) {
+          throw new Error(`This change would make the stock balance for ${updated.name} negative. Only ${balance} ${unit} currently remains.`);
+        }
+        updated = updateStockBalance(updated, unit, Math.max(0, nextStock));
+      });
+      return updated;
     });
     const purchaseSupplier = movement.movementType === "in" && updates.isPurchase
       ? suppliers.find((supplier) => supplier.id === updates.supplierId && (!supplier.archived || supplier.id === movement.supplierId))
@@ -1000,6 +1019,9 @@ export function InventoryProvider({ children }) {
     if (movement.movementType === "in" && !updatedCategory) throw new Error("Choose an existing category.");
     const updatedMovement = {
       ...movement,
+      itemId: item.id,
+      item: item.name,
+      sku: item.sku,
       date: movementDate,
       quantity,
       uom,
@@ -1013,12 +1035,14 @@ export function InventoryProvider({ children }) {
       category: updatedCategory,
       unitCost: purchaseSupplier ? purchaseCost : null,
     };
-    setItems((previous) => previous.map((entry) => (
-      entry.id === item.id ? updatedItem : entry
-    )));
-    setStockMovements((previous) => previous.map((entry) => (
-      entry.id === movementId ? updatedMovement : entry
-    )));
+    setItems(updatedItems);
+    setStockMovements((previous) => previous.map((entry) => {
+      if (entry.id === movementId) return updatedMovement;
+      if (itemDetailsChanged && entry.itemId === item.id) {
+        return { ...entry, item: item.name, sku: item.sku };
+      }
+      return entry;
+    }));
     return updatedMovement;
   };
 

@@ -13,6 +13,7 @@ import {
   parseInventoryTransactionRows,
 } from "../utils/inventoryTransactions";
 import { deleteReceiptFile, getReceiptFile, saveReceiptFile } from "../utils/receiptStorage";
+import { createStockMovementSearch } from "../utils/stockMovementSearch";
 import "../styles/Pages.css";
 
 const sectionDetails = {
@@ -751,9 +752,10 @@ function ItemsView() {
 }
 
 function StockMovementView({ movementType, user }) {
-  const { items, suppliers, stockMovements, roleMenuPermissions, inventoryCategories, recordStockMovement, updateStockMovement, deleteStockMovements } = useInventory();
+  const { items, suppliers, supplierInvoices, purchaseOrders, stockMovements, roleMenuPermissions, inventoryCategories, recordStockMovement, updateStockMovement, deleteStockMovements } = useInventory();
   const activeItems = items.filter((item) => !item.archived);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [search, setSearch] = useState("");
   const [editingMovementId, setEditingMovementId] = useState(null);
   const [form, setForm] = useState({
     itemId: "",
@@ -769,10 +771,14 @@ function StockMovementView({ movementType, user }) {
   });
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [movementFormOpen, setMovementFormOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [cableSettingsOpen, setCableSettingsOpen] = useState(false);
   const title = movementType === "in" ? "Stock in" : "Stock out";
   const canManageStock = canRoleViewMenu(user?.role, "/inventory/stock-in", roleMenuPermissions);
-  const movements = stockMovements.filter((movement) => movement.movementType === movementType);
+  const canRecordMovement = canRoleViewMenu(user?.role, `/inventory/stock-${movementType}`, roleMenuPermissions);
+  const matchesSearch = createStockMovementSearch(supplierInvoices, purchaseOrders, suppliers);
+  const movements = stockMovements.filter((movement) => movement.movementType === movementType && matchesSearch(movement, search));
   const selectableMovements = movements.filter((movement) => movement.notes !== "Purchase order receipt");
   const selectedMovements = selectableMovements.filter((movement) => selectedIds.includes(movement.id));
   const selectedItem = items.find((item) => item.id === form.itemId);
@@ -803,6 +809,7 @@ function StockMovementView({ movementType, user }) {
 
   const startEdit = (movement) => {
     setEditingMovementId(movement.id);
+    setMovementFormOpen(true);
     setForm({
       itemId: movement.itemId,
       uom: movement.uom,
@@ -833,15 +840,22 @@ function StockMovementView({ movementType, user }) {
 
   return (
     <>
-      <section className="page-card no-print">
+      {movementFormOpen ? <section className="page-card no-print">
         <h2 className="panel-title">{editingMovementId ? `Edit ${title.toLowerCase()} movement` : `Record ${title.toLowerCase()}`}</h2>
+        {!editingMovementId ? <button className="secondary-btn" type="button" onClick={() => setMovementFormOpen(false)}>Close {title.toLowerCase()} form</button> : null}
         <p className="panel-copy">Units without a known conversion are kept in separate balances. Configure cable lengths to issue rolls or reels in metres.</p>
         <form onSubmit={submit} className="form-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
           <label>Item
             <select className="input-field" value={form.itemId} onChange={(event) => {
               const item = activeItems.find((entry) => entry.id === event.target.value);
-              setForm({ ...form, itemId: event.target.value, uom: item?.uom || "", category: item?.category || "General Materials" });
-            }} required disabled={Boolean(editingMovementId)}>
+              setForm({
+                ...form,
+                itemId: event.target.value,
+                uom: item?.uom || "",
+                category: item?.category || "General Materials",
+                unitCost: editingMovementId && movementType === "in" && form.isPurchase ? "" : form.unitCost,
+              });
+            }} required disabled={Boolean(editingMovementId) && movementType !== "in"}>
               <option value="">Select item</option>
               {items.filter((item) => !item.archived || item.id === form.itemId).map((item) => (
                 <option key={item.id} value={item.id}>{item.name}{item.archived ? " (Archived)" : ""} ({formatStockBalances(item)} in stock)</option>
@@ -874,14 +888,16 @@ function StockMovementView({ movementType, user }) {
             <button className="secondary-btn" type="button" onClick={() => {
               setEditingMovementId(null);
               setForm((current) => ({ ...current, quantity: "", reference: "", notes: "" }));
+              setMovementFormOpen(false);
             }}>Cancel edit</button>
           ) : null}
         </form>
         {selectedItem ? <p className="panel-copy">Current balance: {formatStockBalances(selectedItem)}</p> : null}
         <Feedback error={error} message={message} />
-      </section>
-      {movementType === "in" && canManageStock ? <section className="page-card no-print">
+      </section> : null}
+      {canManageStock && categoriesOpen ? <section className="page-card no-print">
         <h2 className="panel-title">Manage categories</h2>
+        <button className="secondary-btn" type="button" onClick={() => setCategoriesOpen(false)}>Close categories</button>
         <CategoryManager onCategoryChange={(oldName, name) => {
           if (form.category.trim().toLowerCase() === oldName.toLowerCase()) setForm((current) => ({ ...current, category: name }));
         }} />
@@ -905,8 +921,18 @@ function StockMovementView({ movementType, user }) {
           })}
           onEdit={startEdit}
           onDelete={deleteSelected}
+          onAdd={canRecordMovement ? () => setMovementFormOpen(true) : undefined}
+          addLabel={movementType === "in" ? "Record Stock In" : "Record Stock Out"}
+          onManageCategories={canManageStock ? () => setCategoriesOpen(true) : undefined}
           onConfigureCable={canManageStock ? () => setCableSettingsOpen(true) : undefined}
         />
+        <label className="no-print">Search movements
+          <input className="input-field" type="search" value={search} onChange={(event) => {
+            setSearch(event.target.value);
+            setSelectedIds([]);
+          }} placeholder="Item, SKU, supplier, invoice or reference" />
+        </label>
+        <p className="panel-copy no-print">Invoice numbers are searchable for linked purchase orders; supplier and invoice details may not be recorded for stock out.</p>
         {cableSettingsOpen && canManageStock ? <CableConfiguration onClose={() => setCableSettingsOpen(false)} /> : null}
         <table className="data-table">
           <thead>
@@ -947,7 +973,7 @@ function StockMovementView({ movementType, user }) {
                 <td>{movement.quantity} {movement.uom}</td><td>{movement.reference || "—"}</td><td>{movement.notes || "—"}</td>
               </tr>
             ))}
-            {!movements.length ? <tr><td colSpan={movementType === "in" ? 8 : 7}>No {title.toLowerCase()} records yet.</td></tr> : null}
+            {!movements.length ? <tr><td colSpan={movementType === "in" ? 8 : 7}>{search.trim() ? `No ${title.toLowerCase()} records match this search.` : `No ${title.toLowerCase()} records yet.`}</td></tr> : null}
           </tbody>
         </table>
       </section>
@@ -1288,7 +1314,7 @@ function PurchaseOrdersView() {
             </form>
             <Feedback error={error} message={message} />
           </section>
-        ) : <p className="panel-copy no-print">Switch the demo role to Procurement on the Inventory Dashboard to create purchase orders.</p>}
+        ) : <p className="panel-copy no-print">Switch the demo role to Procurement on the Dashboard to create purchase orders.</p>}
 
         <section className="page-card" style={{ overflowX: "auto" }}>
           <div className="panel-heading po-list-heading">

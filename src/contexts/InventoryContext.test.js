@@ -16,6 +16,18 @@ function receiptCheckbox(reference) {
   return screen.getByLabelText(`Select stock in ${movement.id}`);
 }
 
+function openStockInAction(name) {
+  const report = screen.getByRole("heading", { name: "Stock in records" }).closest("section");
+  fireEvent.click(within(report).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(report).getByRole("menuitem", { name }));
+}
+
+function openStockOutAction(name) {
+  const report = screen.getByRole("heading", { name: "Stock out records" }).closest("section");
+  fireEvent.click(within(report).getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(report).getByRole("menuitem", { name }));
+}
+
 function InventoryStateProbe() {
   const { items, purchaseOrders, stockMovements, receivePurchaseOrder } = useInventory();
   const cable = items.find((item) => item.id === "ITM-1");
@@ -723,6 +735,37 @@ test("inventory items require and display a unit of measure", () => {
   expect(within(activeStoreSection).getByRole("row", { name: /ROLL-1/ })).toHaveTextContent("6 roll");
 });
 
+test("Stock In Actions opens and closes the recording form and category manager", () => {
+  const { rerender } = render(<InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider>);
+  expect(screen.queryByRole("heading", { name: "Record stock in" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Manage categories" })).not.toBeInTheDocument();
+
+  openStockInAction("Record Stock In");
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close stock in form" }));
+  expect(screen.queryByRole("heading", { name: "Record stock in" })).not.toBeInTheDocument();
+  openStockInAction("Record Stock In");
+  expect(screen.getByLabelText("Quantity")).toHaveValue(2);
+  openStockInAction("Manage categories");
+  expect(screen.getByRole("heading", { name: "Manage categories" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Close categories" }));
+  expect(screen.queryByRole("heading", { name: "Manage categories" })).not.toBeInTheDocument();
+
+  rerender(<InventoryProvider><InventorySubmenu section="stock-out" /></InventoryProvider>);
+  expect(screen.queryByRole("heading", { name: "Record stock out" })).not.toBeInTheDocument();
+  openStockOutAction("Record Stock Out");
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close stock out form" }));
+  openStockOutAction("Record Stock Out");
+  expect(screen.getByLabelText("Quantity")).toHaveValue(2);
+  openStockOutAction("Manage categories");
+  expect(screen.getByRole("heading", { name: "Manage categories" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Close categories" }));
+  expect(screen.queryByRole("heading", { name: "Manage categories" })).not.toBeInTheDocument();
+});
+
 test("stock movements update on-hand quantities in separate stock-in and stock-out submenus", () => {
   const { rerender } = render(
     <InventoryProvider>
@@ -730,6 +773,7 @@ test("stock movements update on-hand quantities in separate stock-in and stock-o
     </InventoryProvider>
   );
 
+  openStockOutAction("Record Stock Out");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
   fireEvent.change(screen.getByLabelText("UOM"), { target: { value: "km" } });
   fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "5" } });
@@ -748,6 +792,7 @@ test("stock movements update on-hand quantities in separate stock-in and stock-o
       <InventorySubmenu section="stock-in" />
     </InventoryProvider>
   );
+  openStockInAction("Record Stock In");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
   fireEvent.change(screen.getByLabelText("UOM"), { target: { value: "m" } });
   fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1000" } });
@@ -790,10 +835,71 @@ test("stock movements update on-hand quantities in separate stock-in and stock-o
   expect(within(activeStoreSection).getByRole("row", { name: /FOC-24C/ })).toHaveTextContent("4 km");
 });
 
+test("Stock In movement edit can change the item and updates inventory balances", () => {
+  const { unmount } = render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>);
+  openStockInAction("Record Stock In");
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "REASSIGN" } });
+  fireEvent.click(screen.getByLabelText("Purchased stock"));
+  fireEvent.change(screen.getByLabelText("Purchase supplier"), { target: { value: "SUP-1" } });
+  fireEvent.change(screen.getByLabelText("Rate (KSh per selected UOM)"), { target: { value: "100" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record stock in" }));
+
+  fireEvent.click(screen.getByLabelText("Select REASSIGN"));
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const editor = screen.getByRole("heading", { name: "Edit stock in movement" }).closest("section");
+  const itemSelect = within(editor).getByLabelText("Item");
+  expect(itemSelect).toBeEnabled();
+  fireEvent.change(itemSelect, { target: { value: "ITM-2" } });
+  expect(within(editor).getByLabelText("UOM")).toHaveValue("piece");
+  expect(within(editor).getByLabelText("Rate (KSh per selected UOM)")).toHaveValue(null);
+  fireEvent.change(within(editor).getByLabelText("Rate (KSh per selected UOM)"), { target: { value: "300" } });
+  fireEvent.click(within(editor).getByRole("button", { name: "Save changes" }));
+
+  const items = JSON.parse(localStorage.getItem("inventory-managed-items"));
+  expect(items.find((item) => item.id === "ITM-1").stock).toBe(4);
+  expect(items.find((item) => item.id === "ITM-2").stock).toBe(16);
+  expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((row) => row.reference === "REASSIGN"))
+    .toMatchObject({ itemId: "ITM-2", item: "12V 100Ah Deep Cycle Battery", sku: "BAT-12V", quantity: 2, uom: "piece", unitCost: 300 });
+  unmount();
+  render(<MemoryRouter><InventoryProvider><InventorySubmenu section="items" /></InventoryProvider></MemoryRouter>);
+  expect(within(screen.getByRole("heading", { name: "Active store inventory" }).closest("section"))
+    .getByRole("row", { name: /BAT-12V/ })).toHaveTextContent("16 piece");
+});
+
+test("Stock In movement reassignment rejects insufficient remaining stock", () => {
+  const { rerender } = render(<InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider>);
+  openStockInAction("Record Stock In");
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "CONSUMED" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record stock in" }));
+  rerender(<InventoryProvider><InventorySubmenu section="stock-out" /></InventoryProvider>);
+  openStockOutAction("Record Stock Out");
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record stock out" }));
+  rerender(<InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider>);
+  fireEvent.click(screen.getByLabelText("Select CONSUMED"));
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const editor = screen.getByRole("heading", { name: "Edit stock in movement" }).closest("section");
+  fireEvent.change(within(editor).getByLabelText("Item"), { target: { value: "ITM-2" } });
+  fireEvent.click(within(editor).getByRole("button", { name: "Save changes" }));
+  expect(within(editor).getByRole("alert")).toHaveTextContent("would make the stock balance");
+  const items = JSON.parse(localStorage.getItem("inventory-managed-items"));
+  expect(items.find((item) => item.id === "ITM-1").stock).toBe(1);
+  expect(items.find((item) => item.id === "ITM-2").stock).toBe(14);
+  expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((row) => row.reference === "CONSUMED").itemId).toBe("ITM-1");
+});
+
 test("purchased stock-in feeds the annual inventory and dashboard, but other receipts do not", () => {
   const { rerender } = render(
     <MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>
   );
+  openStockInAction("Record Stock In");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
   fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
   fireEvent.click(screen.getByLabelText("Purchased stock"));
@@ -812,14 +918,14 @@ test("purchased stock-in feeds the annual inventory and dashboard, but other rec
   expect(receiptCheckbox("BUY-1")).toBeInTheDocument();
   expect(receiptCheckbox("RETURN-1")).toBeInTheDocument();
   expect(within(register).getAllByText(/250/).length).toBeGreaterThan(0);
-  expect(screen.getByLabelText("Item")).toHaveValue("ITM-1");
-  expect(screen.getByText(/Annual expenditure/).closest("section")).toHaveTextContent("KSh 250.00");
+  expect(screen.getByText(/Annual expenditure/).closest("section")).toHaveTextContent("KSh 250");
 });
 
 test("inventory report edits and deletes Stock In while updating stock and purchase analysis", () => {
   const confirmSpy = jest.spyOn(window, "confirm").mockReturnValue(true);
   try {
     const { rerender } = render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>);
+    openStockInAction("Record Stock In");
     fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
     fireEvent.click(screen.getByLabelText("Purchased stock"));
@@ -839,7 +945,7 @@ test("inventory report edits and deletes Stock In while updating stock and purch
     fireEvent.change(within(editor).getByLabelText("Rate (KSh per selected UOM)"), { target: { value: "0.5" } });
     fireEvent.click(within(editor).getByRole("button", { name: "Save changes" }));
     expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-1").stock).toBeCloseTo(4.5);
-    expect(screen.getByText(/Annual expenditure/).closest("section")).toHaveTextContent("KSh 250.00");
+    expect(screen.getByText(/Annual expenditure/).closest("section")).toHaveTextContent("KSh 250");
     const updatedCells = within(receiptCheckbox("EDIT-1").closest("tr")).getAllByRole("cell");
     expect(updatedCells[4]).toHaveTextContent(/^500$/);
     expect(updatedCells[5]).toHaveTextContent(/^m$/);
@@ -850,22 +956,66 @@ test("inventory report edits and deletes Stock In while updating stock and purch
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-1").stock).toBeCloseTo(4);
     expect(JSON.parse(localStorage.getItem("inventory-stock-movements"))).toHaveLength(0);
-    expect(screen.getByText(/Annual expenditure/).closest("section")).toHaveTextContent("KSh 0.00");
+    expect(screen.getByText(/Annual expenditure/).closest("section")).toHaveTextContent("KSh 0");
   } finally {
     confirmSpy.mockRestore();
   }
+});
+
+test("Stock In can reassign a receipt and correct the inventory item name and SKU", () => {
+  const { rerender } = render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>);
+  openStockInAction("Record Stock In");
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "WRONG-ITEM" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record stock in" }));
+
+  fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-2" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "LINKED-ITEM" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record stock in" }));
+
+  rerender(<MemoryRouter><InventoryProvider><InventoryStock /></InventoryProvider></MemoryRouter>);
+  fireEvent.click(receiptCheckbox("WRONG-ITEM"));
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const editor = screen.getByRole("heading", { name: "Edit Stock In record" }).closest("section");
+  fireEvent.change(within(editor).getByLabelText("Inventory item"), { target: { value: "ITM-2" } });
+  fireEvent.change(within(editor).getByLabelText("Item name"), { target: { value: "Corrected Inventory Item" } });
+  fireEvent.change(within(editor).getByLabelText("SKU"), { target: { value: "CORRECTED-ITEM" } });
+  fireEvent.click(within(editor).getByRole("button", { name: "Save changes" }));
+
+  const inventory = JSON.parse(localStorage.getItem("inventory-managed-items"));
+  expect(inventory.find((item) => item.id === "ITM-1").stock).toBe(4);
+  expect(inventory.find((item) => item.id === "ITM-2")).toMatchObject({
+    name: "Corrected Inventory Item",
+    sku: "CORRECTED-ITEM",
+    stock: 16,
+  });
+  const movements = JSON.parse(localStorage.getItem("inventory-stock-movements"));
+  expect(movements.find((movement) => movement.reference === "WRONG-ITEM")).toMatchObject({
+    itemId: "ITM-2",
+    item: "Corrected Inventory Item",
+    sku: "CORRECTED-ITEM",
+  });
+  expect(movements.find((movement) => movement.reference === "LINKED-ITEM")).toMatchObject({
+    item: "Corrected Inventory Item",
+    sku: "CORRECTED-ITEM",
+  });
 });
 
 test("inventory report blocks purchase-order receipt changes and unsafe stock reversals", () => {
   const confirmSpy = jest.spyOn(window, "confirm").mockReturnValue(true);
   try {
     const { rerender } = render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /><InventoryStateProbe /></InventoryProvider></MemoryRouter>);
+    openStockInAction("Record Stock In");
     fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "MANUAL" } });
     fireEvent.click(screen.getByRole("button", { name: "Record stock in" }));
     fireEvent.click(screen.getByRole("button", { name: "Receive seeded order" }));
     rerender(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-out" /></InventoryProvider></MemoryRouter>);
+    openStockOutAction("Record Stock Out");
     fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Record stock out" }));
@@ -1108,6 +1258,10 @@ test.each([
   const confirmSpy = jest.spyOn(window, "confirm").mockReturnValue(true);
   try {
     render(<MemoryRouter><InventoryProvider><InventorySubmenu section={section} /></InventoryProvider></MemoryRouter>);
+    if (section === "stock-in") {
+      openStockInAction("Record Stock In");
+      openStockInAction("Manage categories");
+    }
     const manager = screen.getByRole("heading", { name: heading }).closest("section");
     if (section === "stock-in") fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
     const formCategory = screen.getByLabelText("Category");
@@ -1168,6 +1322,7 @@ test("category deletion validates source and replacement and protects the defaul
 
 test("changing the category to delete clears a conflicting replacement", () => {
   render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>);
+  openStockInAction("Manage categories");
   const source = screen.getByLabelText("Category to delete");
   const replacement = screen.getByLabelText("Move records to");
   fireEvent.change(source, { target: { value: "Fiber Optics" } });
@@ -1178,8 +1333,10 @@ test("changing the category to delete clears a conflicting replacement", () => {
 
 test("Stock In categories carry through to inventory filtering and category purchase analysis", () => {
   const { rerender, unmount } = render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>);
+  openStockInAction("Manage categories");
   fireEvent.change(screen.getByLabelText("New category"), { target: { value: "Network Tools" } });
   fireEvent.click(screen.getByRole("button", { name: "Add category" }));
+  openStockInAction("Record Stock In");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-1" } });
   expect(screen.getByLabelText("Category")).toHaveValue("Fiber Optics");
   fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Network Tools" } });
@@ -1206,6 +1363,53 @@ test("Stock In categories carry through to inventory filtering and category purc
   fireEvent.change(screen.getByLabelText("Receipt category"), { target: { value: "Power & Backup" } });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(JSON.parse(localStorage.getItem("inventory-stock-movements"))[0].category).toBe("Power & Backup");
+});
+
+test("Stock In and Stock Out search items, suppliers, references, and linked invoices", () => {
+  const date = `${new Date().getFullYear()}-01-03`;
+  localStorage.setItem("inventory-supplier-invoices", JSON.stringify([
+    { id: "INV-1", number: "BILL-987", supplierId: "SUP-1", purchaseOrderId: "PO-1001" },
+  ]));
+  localStorage.setItem("inventory-stock-movements", JSON.stringify([
+    { id: "ordered", itemId: "ITM-1", item: "ADSS Cable", sku: "FIBER-8", movementType: "in", date, quantity: 1, uom: "km", isPurchase: true, supplierId: "SUP-1", supplier: "FiberLink Distributors", unitCost: 2, reference: "PO:001", notes: "Purchase order receipt", purchaseOrderId: "PO-1001" },
+    { id: "manual", itemId: "ITM-2", item: "Battery", sku: "BAT", movementType: "in", date, quantity: 2, uom: "piece", isPurchase: true, supplierId: "SUP-2", supplier: "PowerGrid Supplies Ltd", unitCost: 5, reference: "BILL-222" },
+    { id: "issued", itemId: "ITM-1", item: "ADSS Cable", sku: "FIBER-8", movementType: "out", date, quantity: 1, uom: "km", reference: "ISSUE-101" },
+    { id: "other", itemId: "ITM-2", item: "Battery", sku: "BAT", movementType: "out", date, quantity: 1, uom: "piece", reference: "ISSUE-202" },
+  ]));
+  const { rerender } = render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-in" /></InventoryProvider></MemoryRouter>);
+  let report = screen.getByRole("heading", { name: "Stock in records" }).closest("section");
+  let search = within(report).getByLabelText("Search movements");
+  fireEvent.click(within(report).getByLabelText("Select BILL-222"));
+  fireEvent.change(search, { target: { value: "  bill-987  " } });
+  expect(within(report).getByText("ADSS Cable")).toBeInTheDocument();
+  expect(within(report).queryByText("Battery")).not.toBeInTheDocument();
+  expect(within(report).getByLabelText("Select all stock in movements")).toBeDisabled();
+  fireEvent.change(search, { target: { value: "powergrid" } });
+  expect(within(report).getByText("Battery")).toBeInTheDocument();
+  expect(within(report).getByLabelText("Select BILL-222")).not.toBeChecked();
+  fireEvent.change(search, { target: { value: "BILL-222" } });
+  expect(within(report).getByText("Battery")).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: "missing" } });
+  expect(within(report).getByText("No stock in records match this search.")).toBeInTheDocument();
+
+  rerender(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-out" /></InventoryProvider></MemoryRouter>);
+  report = screen.getByRole("heading", { name: "Stock out records" }).closest("section");
+  search = within(report).getByLabelText("Search movements");
+  fireEvent.change(search, { target: { value: "fiber-8" } });
+  expect(within(report).getByText("ADSS Cable")).toBeInTheDocument();
+  expect(within(report).queryByText("Battery")).not.toBeInTheDocument();
+  fireEvent.change(search, { target: { value: "ISSUE-202" } });
+  expect(within(report).getByText("Battery")).toBeInTheDocument();
+  fireEvent.change(search, { target: { value: "BILL-987" } });
+  expect(within(report).getByText("No stock out records match this search.")).toBeInTheDocument();
+
+  rerender(<MemoryRouter><InventoryProvider><InventoryStock /></InventoryProvider></MemoryRouter>);
+  report = screen.getByRole("heading", { name: "Inventory report" }).closest("section");
+  fireEvent.change(within(report).getByLabelText("Search receipts"), { target: { value: "bill-987" } });
+  expect(within(report).getByLabelText("Select stock in ordered")).toBeInTheDocument();
+  expect(within(report).queryByLabelText("Select stock in manual")).not.toBeInTheDocument();
+  fireEvent.change(within(report).getByLabelText("Search receipts"), { target: { value: "bill-222" } });
+  expect(within(report).getByLabelText("Select stock in manual")).toBeInTheDocument();
 });
 
 test("stock register filters receipt history without mixing purchases and other receipts", () => {
@@ -1355,10 +1559,10 @@ test("reviewed spreadsheet stock receipts validate all rows before adjusting sto
   expect(movements.filter((movement) => movement.itemId === newItem.id && movement.supplierId === newSupplier.id)).toHaveLength(2);
   fireEvent.change(within(register).getByLabelText("Year"), { target: { value: "2026" } });
   expect(receiptCheckbox("INV-1")).toBeInTheDocument();
-  const dashboardPage = screen.getByRole("heading", { name: "Inventory Dashboard" }).closest(".procurement-dashboard");
+  const dashboardPage = screen.getByRole("heading", { name: "Dashboard" }).closest(".procurement-dashboard");
   fireEvent.change(within(dashboardPage).getByLabelText("Year"), { target: { value: "2026" } });
   const dashboard = screen.getByText("Annual expenditure · 2026").closest("section");
-  expect(dashboard).toHaveTextContent("KSh 1,200.00");
+  expect(dashboard).toHaveTextContent("KSh 1,200");
 });
 
 test("stock import confirms unrelated units and keeps their balances separate", async () => {
@@ -1379,6 +1583,7 @@ test("stock import confirms unrelated units and keeps their balances separate", 
     expect(confirmSpy).toHaveBeenCalledTimes(2);
     expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-2")).toMatchObject({ stock: 14, unitBalances: { roll: 1 } });
     rerender(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-out" /></InventoryProvider></MemoryRouter>);
+    openStockOutAction("Record Stock Out");
     fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ITM-2" } });
     expect(screen.getByText(/Current balance:/)).toHaveTextContent("14 piece, 1 roll");
     fireEvent.change(screen.getByLabelText("UOM"), { target: { value: "roll" } });
@@ -1430,6 +1635,7 @@ test("configured cable rolls and reels can be issued in metres and persist the r
   expect(screen.getByLabelText("Metres per reel")).toHaveValue(2000);
   fireEvent.click(screen.getByRole("button", { name: "Save cable length" }));
   fireEvent.click(screen.getByRole("button", { name: "Close cable settings" }));
+  openStockOutAction("Record Stock Out");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ADSS" } });
   fireEvent.change(screen.getByLabelText("UOM"), { target: { value: "m" } });
   fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "800" } });
@@ -1442,6 +1648,7 @@ test("configured cable rolls and reels can be issued in metres and persist the r
   expect(screen.getByText(/Current balance:/)).toHaveTextContent("0.95 reel (1900 m)");
   unmount();
   render(page);
+  openStockOutAction("Record Stock Out");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ADSS" } });
   expect(screen.getByText(/Current balance:/)).toHaveTextContent("0.8 roll (3200 m)");
   fireEvent.change(screen.getByLabelText("UOM"), { target: { value: "m" } });
@@ -1470,6 +1677,7 @@ test("configuring a cable combines compatible unit balances without changing unr
   expect(movements.find((movement) => movement.id === "meter-in")).toMatchObject({ stockUom: "roll", quantityInStockUnit: 0.25 });
   unmount();
   render(<MemoryRouter><InventoryProvider><InventorySubmenu section="stock-out" /></InventoryProvider></MemoryRouter>);
+  openStockOutAction("Record Stock Out");
   fireEvent.change(screen.getByLabelText("Item", { selector: "select" }), { target: { value: "ADSS" } });
   fireEvent.change(screen.getByLabelText("UOM"), { target: { value: "m" } });
   fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "800" } });
@@ -1678,8 +1886,16 @@ test("request spreadsheet is mapped and converted into an editable request befor
 
 test("supplier invoice payments persist and cannot exceed the remaining balance", () => {
   render(<InventoryProvider><SupplierInvoices /></InventoryProvider>);
+  expect(screen.queryByRole("heading", { name: "Record invoice" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Record invoice" }));
   fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: "SUP-1" } });
   fireEvent.change(screen.getByLabelText("Invoice number"), { target: { value: "INV-001" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close invoice form" }));
+  expect(screen.queryByRole("heading", { name: "Record invoice" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Record invoice" }));
+  expect(screen.getByLabelText("Invoice number")).toHaveValue("INV-001");
   fireEvent.change(screen.getByLabelText("Invoice total (KSh)"), { target: { value: "100.50" } });
   fireEvent.click(screen.getByRole("button", { name: "Save invoice" }));
   fireEvent.change(screen.getByLabelText("Payment for INV-001"), { target: { value: "20.25" } });
@@ -1733,18 +1949,13 @@ test("inventory dashboard shows annual spend and monthly procurement analysis", 
   );
 
   fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2026" } });
-  expect(screen.getByRole("heading", { name: "Inventory Dashboard" })).toBeInTheDocument();
-  expect(screen.getAllByText("24-Core Fiber Optic Cable (1km)").length).toBeGreaterThan(0);
-  expect(screen.getAllByText("48-Port Gigabit Rack Switch").length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
   expect(screen.getByText("Annual expenditure · 2026")).toBeInTheDocument();
-  expect(screen.getByText("KSh 3,185,500.00")).toBeInTheDocument();
+  expect(screen.getByText("KSh 3,185,500")).toBeInTheDocument();
   expect(screen.getByText("Supplier expenditure")).toBeInTheDocument();
   expect(screen.getByText("Monthly expenditure by item")).toBeInTheDocument();
   expect(screen.getByText("Monthly total expenditure")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Item"), { target: { value: "ITM-1" } });
-  const itemSection = screen.getByRole("heading", { name: "Monthly expenditure by item" }).closest("section");
-  fireEvent.click(within(itemSection).getByText("Item monthly values"));
-  expect(within(itemSection).getByText("KSh 351,000.00")).toBeInTheDocument();
+  expect(screen.getByText("Monthly quantity purchased by item")).toBeInTheDocument();
 });
 
 test("dashboard compares purchased receipts by month with the previous year", () => {
@@ -1762,9 +1973,7 @@ test("dashboard compares purchased receipts by month with the previous year", ()
   fireEvent.click(within(section).getByText("Monthly values"));
   expect(within(section).queryByRole("columnheader", { name: "2025" })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2027" } });
-  expect(screen.getByText("Annual expenditure · 2027").closest("section")).toHaveTextContent("KSh 600.00");
-  expect(screen.getByText("Purchase receipt lines", { selector: "p" }).closest("section")).toHaveTextContent("1");
-  expect(screen.getByText("Suppliers").closest("section")).toHaveTextContent("1");
+  expect(screen.getByText("Annual expenditure · 2027").closest("section")).toHaveTextContent("KSh 600");
   expect(within(section).getByRole("columnheader", { name: "2026" })).toBeInTheDocument();
   const january = within(section).getByRole("row", { name: /Jan/ });
   expect(january).toHaveTextContent("KSh 600.00");

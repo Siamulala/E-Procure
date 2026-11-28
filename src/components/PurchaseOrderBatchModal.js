@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
-import { getCompanyLogoPngDataUrl } from "../utils/companyBrand";
+import { getCompanyLogoPngDataUrl, getCompanyDetails } from "../utils/companyBrand";
 import CompanyLogo from "./CompanyLogo";
 import "../styles/PurchaseOrderBatchModal.css";
 
@@ -200,7 +200,7 @@ export default function PurchaseOrderBatchModal({ orders, onClose }) {
       const workbook = XLSX.utils.book_new();
       const headers = Object.keys(exportRows[0] || {});
       const sheet = XLSX.utils.aoa_to_sheet([
-        ["Easy-Procure"],
+        [getCompanyDetails().name],
         ["Purchase Orders"],
         [new Date().toLocaleString()],
         [],
@@ -223,7 +223,7 @@ export default function PurchaseOrderBatchModal({ orders, onClose }) {
       return;
     }
     const content = [
-      csvEscape("Easy-Procure"),
+      csvEscape(getCompanyDetails().name),
       csvEscape("Purchase Orders"),
       "",
       headers.map(csvEscape).join(","),

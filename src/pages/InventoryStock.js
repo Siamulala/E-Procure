@@ -7,6 +7,7 @@ import CategoryManager from "../components/CategoryManager";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
 import { canRoleViewMenu } from "../utils/menuAccess";
+import { createStockMovementSearch } from "../utils/stockMovementSearch";
 import "../styles/Pages.css";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -31,7 +32,7 @@ const exportRecord = (movement) => ({
 });
 
 export default function InventoryStock({ user }) {
-  const { items, suppliers, stockMovements, roleMenuPermissions, addItemWithReceipt, recordStockMovement, recordPurchasedStockBatch, updateStockMovement, deleteStockMovements, inventoryCategories, setStockMovementCategory } = useInventory();
+  const { items, suppliers, supplierInvoices, purchaseOrders, stockMovements, roleMenuPermissions, addItemWithReceipt, recordStockMovement, recordPurchasedStockBatch, updateStockMovement, deleteStockMovements, inventoryCategories, setStockMovementCategory } = useInventory();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [month, setMonth] = useState("");
   const [search, setSearch] = useState("");
@@ -56,15 +57,15 @@ export default function InventoryStock({ user }) {
     .map((movement) => ({ ...movement, category: movement.category || itemCategories.get(movement.itemId) || "General Materials" }));
   const years = [...new Set([String(new Date().getFullYear()), ...movements.map((movement) => String(movement.date).slice(0, 4))])]
     .filter((value) => /^\d{4}$/.test(value)).sort((a, b) => b.localeCompare(a));
-  const searchTerm = search.trim().toLowerCase();
+  const matchesSearch = createStockMovementSearch(supplierInvoices, purchaseOrders, suppliers);
+  const searchTerm = search.trim();
   const records = movements.filter((movement) => {
     const date = String(movement.date);
     return date.startsWith(`${year}-`)
       && (!month || date.slice(5, 7) === month)
       && (type === "all" || (type === "purchase" ? movement.isPurchase : !movement.isPurchase))
       && (!category || movement.category === category)
-      && (!searchTerm || [movement.item, movement.sku, movement.supplier, movement.category]
-        .some((value) => String(value || "").toLowerCase().includes(searchTerm)));
+      && matchesSearch(movement, searchTerm);
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const selected = records.filter((movement) => selectedIds.includes(movement.id));
   const canManageStock = canRoleViewMenu(user?.role, "/inventory/stock-in", roleMenuPermissions);
@@ -113,8 +114,11 @@ export default function InventoryStock({ user }) {
     setError("");
     setMessage("");
     setImportOpen(false);
+    const inventoryItem = items.find((item) => item.id === movement.itemId);
     setEditing({
       id: movement.id, itemId: movement.itemId, item: movement.item,
+      itemName: inventoryItem?.name || movement.item,
+      sku: inventoryItem?.sku || movement.sku || "",
       date: movement.date, quantity: String(movement.quantity), uom: movement.uom,
       reference: movement.reference || "", notes: movement.notes || "",
       isPurchase: Boolean(movement.isPurchase), supplierId: movement.supplierId || "",
@@ -133,7 +137,7 @@ export default function InventoryStock({ user }) {
       updateStockMovement(editing.id, editing);
       setEditing(null);
       setSelectedIds([]);
-      setMessage("Stock In record updated. Stock balance adjusted.");
+      setMessage("Stock In record and inventory item updated. Stock balance adjusted.");
     } catch (saveError) {
       setError(saveError.message);
     }
@@ -160,8 +164,17 @@ export default function InventoryStock({ user }) {
 
       {editing ? <section className="page-card no-print">
         <h2 className="panel-title">Edit Stock In record</h2>
-        <p className="panel-copy">Item: {editing.item}. Saving adjusts the stock balance.</p>
+        <p className="panel-copy">Change the linked inventory item or correct its name and SKU. Saving adjusts the stock balance and updates linked inventory records.</p>
         <form className="form-row inventory-stock__form" onSubmit={saveEdit}>
+          <label>Inventory item<select className="input-field" value={editing.itemId} onChange={(event) => {
+            const item = items.find((entry) => entry.id === event.target.value);
+            if (!item) return;
+            setEditing({ ...editing, itemId: item.id, itemName: item.name, sku: item.sku, uom: item.uom, category: item.category });
+          }} required>
+            {items.filter((item) => !item.archived || item.id === editing.itemId).map((item) => <option key={item.id} value={item.id}>{item.name} ({item.sku})</option>)}
+          </select></label>
+          <label>Item name<input className="input-field" value={editing.itemName} onChange={(event) => setEditing({ ...editing, itemName: event.target.value })} required /></label>
+          <label>SKU<input className="input-field" value={editing.sku} onChange={(event) => setEditing({ ...editing, sku: event.target.value })} required /></label>
           <label>Receipt date<input className="input-field" type="date" value={editing.date} onChange={(event) => setEditing({ ...editing, date: event.target.value })} required /></label>
           <label>Quantity<input className="input-field" type="number" min="0" step="any" value={editing.quantity} onChange={(event) => setEditing({ ...editing, quantity: event.target.value })} required /></label>
           <label>UOM<select className="input-field" value={editing.uom} onChange={(event) => setEditing({ ...editing, uom: event.target.value })} required>{unitOptions.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
@@ -273,7 +286,7 @@ export default function InventoryStock({ user }) {
           <label>Category<select className="input-field" value={category} onChange={(event) => changeFilter(setCategory, event.target.value)}>
             <option value="">All categories</option>{inventoryCategories.map((value) => <option key={value} value={value}>{value}</option>)}
           </select></label>
-          <label className="inventory-stock__search">Search receipts<input className="input-field" type="search" value={search} onChange={(event) => changeFilter(setSearch, event.target.value)} placeholder="Item, SKU, supplier or category" /></label>
+          <label className="inventory-stock__search">Search receipts<input className="input-field" type="search" value={search} onChange={(event) => changeFilter(setSearch, event.target.value)} placeholder="Item, SKU, supplier, invoice or reference" /></label>
         </div>
         <p className="inventory-stock__report-meta">
           {year}{month ? ` · ${MONTHS[Number(month) - 1]}` : " · All months"}

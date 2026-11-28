@@ -1,6 +1,6 @@
 import React from "react";
-import { companyLogoDataUri } from "../utils/companyBrand";
+import { getCompanyLogoDataUri } from "../utils/companyBrand";
 
 export default function CompanyLogo({ className = "" }) {
-  return <img className={`company-logo ${className}`.trim()} src={companyLogoDataUri} alt="Easy-Procure" />;
+  return <img className={`company-logo ${className}`.trim()} src={getCompanyLogoDataUri()} alt="Company logo" />;
 }

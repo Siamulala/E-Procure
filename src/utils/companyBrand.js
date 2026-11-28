@@ -1,3 +1,5 @@
+import { userPreferenceKey } from "./userPreferences";
+
 const companyLogoSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="120" viewBox="0 0 520 120">
   <rect x="2" y="2" width="116" height="116" rx="22" fill="#172554"/>
@@ -9,14 +11,55 @@ const companyLogoSvg = `
 
 export const companyLogoDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(companyLogoSvg)}`;
 
+export function getCompanyLogoDataUri(user) {
+  // First, try to get the system-wide company logo (set by System Admin)
+  const systemLogo = typeof window !== "undefined" ? window.localStorage.getItem("systemCompanyLogo") : null;
+  if (systemLogo && /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(systemLogo)) {
+    return systemLogo;
+  }
+
+  // Fall back to user-specific logo preference
+  const account = user || (typeof window !== "undefined" ? JSON.parse(window.localStorage.getItem("user") || "null") : null);
+  const key = account ? userPreferenceKey(account, "logo") : null;
+  const logo = key && typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
+  if (logo && /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(logo)) {
+    return logo;
+  }
+
+  // Fall back to default logo
+  return companyLogoDataUri;
+}
+
 export function getCompanyDetails() {
-  const stored = typeof window === "undefined" ? null : window.localStorage.getItem("companyDetails");
-  const details = (stored ? JSON.parse(stored) : null) || {};
+  const readJson = (key) => {
+    if (typeof window === "undefined") return null;
+    try {
+      return JSON.parse(window.localStorage.getItem(key) || "null");
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const company = readJson("companyDetails");
+  const user = readJson("user");
+  const userCompany = user?.company || user?.companyName || user?.company?.name || null;
+  const systemCompany = readJson("systemCompanyDetails");
+
+  // Prefer the signed-in user's own company profile, then the system company,
+  // and only fall back to the product name when nothing is configured.
+  const source = company?.name
+    ? company
+    : userCompany
+      ? { name: userCompany, address: "", phone: "", email: "" }
+      : systemCompany?.name
+        ? systemCompany
+        : {};
+
   return {
-    name: String(details.name || "Easy-Procure").trim() || "Easy-Procure",
-    address: String(details.address || "").trim(),
-    phone: String(details.phone || "").trim(),
-    email: String(details.email || "").trim(),
+    name: String(source.name || "").trim() || "Easy-Procure",
+    address: String(source.address || "").trim(),
+    phone: String(source.phone || "").trim(),
+    email: String(source.email || "").trim(),
   };
 }
 
@@ -32,10 +75,24 @@ export function getCompanyLogoPngDataUrl() {
         reject(new Error("Could not prepare the company logo for the document."));
         return;
       }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
+      const width = image.width * scale;
+      const height = image.height * scale;
+      context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
       resolve(canvas.toDataURL("image/png"));
     };
     image.onerror = () => reject(new Error("Could not load the company logo."));
-    image.src = companyLogoDataUri;
+    image.src = getCompanyLogoDataUri();
   });
 }
+
+export function setSystemCompanyLogo(logoDataUri) {
+  if (typeof window !== "undefined") {
+    if (logoDataUri) {
+      window.localStorage.setItem("systemCompanyLogo", logoDataUri);
+    } else {
+      window.localStorage.removeItem("systemCompanyLogo");
+    }
+  }
+}
+

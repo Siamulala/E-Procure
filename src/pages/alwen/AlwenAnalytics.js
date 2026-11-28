@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { getCompanyDetails } from "../../utils/companyBrand";
 import {
   ArcElement,
   BarElement,
@@ -15,6 +16,7 @@ import * as XLSX from "xlsx";
 import PrintHeader from "../../components/PrintHeader";
 import { alwenApiDownload, alwenApiRequest } from "../../services/alwenApi";
 import { getCompanyLogoPngDataUrl } from "../../utils/companyBrand";
+import { chartColor, getTheme } from "../../utils/themes";
 import "../../styles/Pages.css";
 
 ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, LineElement, PointElement, Legend, Tooltip);
@@ -28,7 +30,7 @@ const today = () => new Intl.DateTimeFormat("en-CA", {
 const formatKES = (value) => new Intl.NumberFormat("en-KE", {
   style: "currency",
   currency: "KES",
-  maximumFractionDigits: 2
+  maximumFractionDigits: 0
 }).format(Number(value) || 0);
 const formatQuantity = (value) => new Intl.NumberFormat("en-KE", {
   maximumFractionDigits: 3
@@ -58,7 +60,7 @@ const horizontalBarOptions = {
     y: { grid: { display: false } }
   }
 };
-const chartColors = ["#2563eb", "#0f766e", "#f59e0b", "#7c3aed", "#dc2626", "#0891b2"];
+const CHART_COLORS = ["#2563eb", "#0f766e", "#f59e0b", "#7c3aed", "#dc2626", "#0891b2"];
 
 function AnalyticsTable({ title, columns, rows, empty, renderRow }) {
   return (
@@ -80,7 +82,9 @@ function ReportDetails({ compact, children }) {
   return <details className="alwen-dashboard-details"><summary>Detailed tables</summary><div>{children}</div></details>;
 }
 
-export default function AlwenAnalytics({ user, compact = false }) {
+export default function AlwenAnalytics({ user, compact = false, theme = "white" }) {
+  const surface = getTheme(theme).surface;
+  const chartColors = useMemo(() => CHART_COLORS.map((color) => chartColor(color, surface)), [surface]);
   const initialToday = today();
   const [filters, setFilters] = useState({
     start_date: `${initialToday.slice(0, 4)}-01-01`,
@@ -173,7 +177,7 @@ export default function AlwenAnalytics({ user, compact = false }) {
     const addSheet = (name, rows) => {
       const entries = rows || [];
       const sheet = XLSX.utils.aoa_to_sheet([
-        ["Easy-Procure"],
+        [getCompanyDetails().name],
         ["Procurement & Inventory Analytics"],
         ["Generated", new Date().toLocaleString()],
         [],
@@ -274,14 +278,14 @@ export default function AlwenAnalytics({ user, compact = false }) {
     datasets: [{
       label: "PO commitments (KES)",
       data: (report?.monthly_commitments || []).map((entry) => Number(entry.value)),
-      borderColor: "#2563eb",
-      backgroundColor: "rgba(37, 99, 235, 0.14)",
-      pointBackgroundColor: "#2563eb",
+      borderColor: chartColors[0],
+      backgroundColor: `${chartColors[0]}24`,
+      pointBackgroundColor: chartColors[0],
       pointRadius: 3,
       tension: 0.3,
       fill: true
     }]
-  }), [report]);
+  }), [report, chartColors]);
   const supplierChart = useMemo(() => {
     const topSuppliers = (report?.supplier_spend || []).slice(0, 6);
     return {
@@ -294,7 +298,7 @@ export default function AlwenAnalytics({ user, compact = false }) {
         barThickness: 18
       }]
     };
-  }, [report]);
+  }, [report, chartColors]);
   const categoryChart = useMemo(() => {
     const categories = (report?.category_spend || []).slice(0, 6);
     return {
@@ -305,7 +309,7 @@ export default function AlwenAnalytics({ user, compact = false }) {
         borderWidth: 0
       }]
     };
-  }, [report]);
+  }, [report, chartColors]);
   const projectChart = useMemo(() => {
     const projectsForChart = (report?.project_spend || []).slice(0, 6);
     return {
@@ -313,12 +317,12 @@ export default function AlwenAnalytics({ user, compact = false }) {
       datasets: [{
         label: "PO commitments",
         data: projectsForChart.map((entry) => Number(entry.value)),
-        backgroundColor: "#0f766e",
+        backgroundColor: chartColors[1],
         borderRadius: 5,
         barThickness: 18
       }]
     };
-  }, [report]);
+  }, [report, chartColors]);
   const supplierCount = (report?.supplier_spend || [])
     .filter((entry) => entry.supplier !== "Unassigned").length;
   const requestsAwaitingAction = (report?.purchase_request_funnel || [])
@@ -456,101 +460,101 @@ export default function AlwenAnalytics({ user, compact = false }) {
           </div>
 
           <ReportDetails compact={compact}>
-          <div className="analytics-chart-grid">
-            <AnalyticsTable
-              title="Purchase request funnel"
-              columns={["Status", "Requests"]}
-              rows={report.purchase_request_funnel}
-              empty="No purchase requests in this period."
-              renderRow={(entry) => <tr key={entry.status}><td>{entry.status}</td><td>{entry.count}</td></tr>}
-            />
+            <div className="analytics-chart-grid">
+              <AnalyticsTable
+                title="Purchase request funnel"
+                columns={["Status", "Requests"]}
+                rows={report.purchase_request_funnel}
+                empty="No purchase requests in this period."
+                renderRow={(entry) => <tr key={entry.status}><td>{entry.status}</td><td>{entry.count}</td></tr>}
+              />
+              {report.stock ? (
+                <AnalyticsTable
+                  title="Low-stock alerts"
+                  columns={["Item", "Category", "Available", "Reorder at"]}
+                  rows={report.stock.low_stock_items}
+                  empty="No items are below their configured reorder levels."
+                  renderRow={(entry) => <tr key={entry.item_id}><td>{entry.item}</td><td>{entry.category || "—"}</td><td>{formatQuantity(entry.quantity)}</td><td>{formatQuantity(entry.reorder_level)}</td></tr>}
+                />
+              ) : null}
+            </div>
+
             {report.stock ? (
               <AnalyticsTable
-                title="Low-stock alerts"
-                columns={["Item", "Category", "Available", "Reorder at"]}
-                rows={report.stock.low_stock_items}
-                empty="No items are below their configured reorder levels."
-                renderRow={(entry) => <tr key={entry.item_id}><td>{entry.item}</td><td>{entry.category || "—"}</td><td>{formatQuantity(entry.quantity)}</td><td>{formatQuantity(entry.reorder_level)}</td></tr>}
+                title="Current stock by item and store"
+                columns={["Item", "Category", "Store", "Quantity", "Average cost", "Stock value"]}
+                rows={report.stock.by_store}
+                empty="No stock balances recorded."
+                renderRow={(entry) => <tr key={`${entry.item_id}-${entry.store_id}`}><td>{entry.item}</td><td>{entry.category || "—"}</td><td>{entry.store}</td><td>{formatQuantity(entry.quantity)}</td><td>{formatKES(entry.average_unit_cost)}</td><td>{formatKES(entry.stock_value)}</td></tr>}
               />
             ) : null}
-          </div>
 
-          {report.stock ? (
-            <AnalyticsTable
-              title="Current stock by item and store"
-              columns={["Item", "Category", "Store", "Quantity", "Average cost", "Stock value"]}
-              rows={report.stock.by_store}
-              empty="No stock balances recorded."
-              renderRow={(entry) => <tr key={`${entry.item_id}-${entry.store_id}`}><td>{entry.item}</td><td>{entry.category || "—"}</td><td>{entry.store}</td><td>{formatQuantity(entry.quantity)}</td><td>{formatKES(entry.average_unit_cost)}</td><td>{formatKES(entry.stock_value)}</td></tr>}
-            />
-          ) : null}
+            <div className="analytics-chart-grid">
+              <AnalyticsTable
+                title="Supplier commitments"
+                columns={["Supplier", "POs", "Value", "Share"]}
+                rows={report.supplier_spend}
+                empty="No purchase orders found."
+                renderRow={(entry) => <tr key={entry.supplier}><td>{entry.supplier}</td><td>{entry.purchase_order_count}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
+              />
+              <AnalyticsTable
+                title="Project commitments"
+                columns={["Project", "POs", "Value", "Share"]}
+                rows={report.project_spend}
+                empty="No project allocations found."
+                renderRow={(entry) => <tr key={entry.project}><td>{entry.project}</td><td>{entry.purchase_order_count}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
+              />
+            </div>
 
-          <div className="analytics-chart-grid">
+            <div className="analytics-chart-grid">
+              <AnalyticsTable
+                title="Category commitments"
+                columns={["Category", "Quantity", "Value", "Share"]}
+                rows={report.category_spend}
+                empty="No categorized purchase orders found."
+                renderRow={(entry) => <tr key={entry.category}><td>{entry.category}</td><td>{formatQuantity(entry.quantity)}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
+              />
+              <AnalyticsTable
+                title="Supplier quotation scorecard"
+                columns={["Supplier", "Proposed", "Lowest quote", "Win rate"]}
+                rows={report.supplier_scorecard}
+                empty="No submitted or approved supplier proposals found."
+                renderRow={(entry) => <tr key={entry.supplier_id}><td>{entry.supplier}</td><td>{entry.proposed_count}</td><td>{entry.lowest_count}</td><td>{entry.win_rate}%</td></tr>}
+              />
+            </div>
+
             <AnalyticsTable
-              title="Supplier commitments"
-              columns={["Supplier", "POs", "Value", "Share"]}
-              rows={report.supplier_spend}
+              title="Top items by PO commitment"
+              columns={["Item", "Quantity", "POs", "Value", "Share"]}
+              rows={report.item_spend.slice(0, 10)}
               empty="No purchase orders found."
-              renderRow={(entry) => <tr key={entry.supplier}><td>{entry.supplier}</td><td>{entry.purchase_order_count}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
+              renderRow={(entry) => <tr key={entry.item}><td>{entry.item}</td><td>{formatQuantity(entry.quantity)}</td><td>{entry.purchase_order_count}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
             />
-            <AnalyticsTable
-              title="Project commitments"
-              columns={["Project", "POs", "Value", "Share"]}
-              rows={report.project_spend}
-              empty="No project allocations found."
-              renderRow={(entry) => <tr key={entry.project}><td>{entry.project}</td><td>{entry.purchase_order_count}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
-            />
-          </div>
 
-          <div className="analytics-chart-grid">
-            <AnalyticsTable
-              title="Category commitments"
-              columns={["Category", "Quantity", "Value", "Share"]}
-              rows={report.category_spend}
-              empty="No categorized purchase orders found."
-              renderRow={(entry) => <tr key={entry.category}><td>{entry.category}</td><td>{formatQuantity(entry.quantity)}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
-            />
-            <AnalyticsTable
-              title="Supplier quotation scorecard"
-              columns={["Supplier", "Proposed", "Lowest quote", "Win rate"]}
-              rows={report.supplier_scorecard}
-              empty="No submitted or approved supplier proposals found."
-              renderRow={(entry) => <tr key={entry.supplier_id}><td>{entry.supplier}</td><td>{entry.proposed_count}</td><td>{entry.lowest_count}</td><td>{entry.win_rate}%</td></tr>}
-            />
-          </div>
+            <div className="analytics-chart-grid">
+              <AnalyticsTable
+                title="Stock movement by month"
+                columns={["Month", "Received", "Net issued"]}
+                rows={report.stock_movements_by_month}
+                empty="No stock movements found."
+                renderRow={(entry) => <tr key={entry.month}><td>{entry.month}</td><td>{formatQuantity(entry.received)}</td><td>{formatQuantity(entry.issued)}</td></tr>}
+              />
+              <AnalyticsTable
+                title="Net usage by project"
+                columns={["Project", "Quantity"]}
+                rows={report.usage_by_project}
+                empty="No project issues or returns found."
+                renderRow={(entry) => <tr key={entry.project_id || "unallocated"}><td>{entry.project}</td><td>{formatQuantity(entry.quantity)}</td></tr>}
+              />
+            </div>
 
-          <AnalyticsTable
-            title="Top items by PO commitment"
-            columns={["Item", "Quantity", "POs", "Value", "Share"]}
-            rows={report.item_spend.slice(0, 10)}
-            empty="No purchase orders found."
-            renderRow={(entry) => <tr key={entry.item}><td>{entry.item}</td><td>{formatQuantity(entry.quantity)}</td><td>{entry.purchase_order_count}</td><td>{formatKES(entry.value)}</td><td>{entry.share_percent}%</td></tr>}
-          />
-
-          <div className="analytics-chart-grid">
             <AnalyticsTable
-              title="Stock movement by month"
-              columns={["Month", "Received", "Net issued"]}
-              rows={report.stock_movements_by_month}
-              empty="No stock movements found."
-              renderRow={(entry) => <tr key={entry.month}><td>{entry.month}</td><td>{formatQuantity(entry.received)}</td><td>{formatQuantity(entry.issued)}</td></tr>}
+              title="Item price comparison history"
+              columns={["Item", "Supplier", "Quotes", "Average rate", "Lowest", "Highest"]}
+              rows={report.price_history}
+              empty="No item quotations found for these filters."
+              renderRow={(entry) => <tr key={`${entry.item_id}-${entry.supplier_id}`}><td>{entry.item}</td><td>{entry.supplier}</td><td>{entry.quote_count}</td><td>{formatKES(entry.average_rate)}</td><td>{formatKES(entry.lowest_rate)}</td><td>{formatKES(entry.highest_rate)}</td></tr>}
             />
-            <AnalyticsTable
-              title="Net usage by project"
-              columns={["Project", "Quantity"]}
-              rows={report.usage_by_project}
-              empty="No project issues or returns found."
-              renderRow={(entry) => <tr key={entry.project_id || "unallocated"}><td>{entry.project}</td><td>{formatQuantity(entry.quantity)}</td></tr>}
-            />
-          </div>
-
-          <AnalyticsTable
-            title="Item price comparison history"
-            columns={["Item", "Supplier", "Quotes", "Average rate", "Lowest", "Highest"]}
-            rows={report.price_history}
-            empty="No item quotations found for these filters."
-            renderRow={(entry) => <tr key={`${entry.item_id}-${entry.supplier_id}`}><td>{entry.item}</td><td>{entry.supplier}</td><td>{entry.quote_count}</td><td>{formatKES(entry.average_rate)}</td><td>{formatKES(entry.lowest_rate)}</td><td>{formatKES(entry.highest_rate)}</td></tr>}
-          />
           </ReportDetails>
 
           <section className="page-card">

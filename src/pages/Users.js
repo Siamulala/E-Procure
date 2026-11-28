@@ -9,13 +9,14 @@ export default function Users() {
     const stored = JSON.parse(localStorage.getItem("users") || "[]");
     if (!stored || stored.length === 0) {
       const admin = { name: "Admin", email: "admin@easyprocure.com", role: "Admin", password: "admin" };
-      localStorage.setItem("users", JSON.stringify([admin]));
-      setUsers([admin]);
+      const systemAdmin = { name: "System Administrator", email: "sysadmin@easyprocure.com", role: "System Admin", password: "sysadmin" };
+      localStorage.setItem("users", JSON.stringify([admin, systemAdmin]));
+      setUsers([admin, systemAdmin]);
     } else setUsers(stored);
 
     const storedRoles = JSON.parse(localStorage.getItem("roles") || "[]");
     if (!storedRoles || storedRoles.length === 0) {
-      const defaultRoles = ["Admin", "Director", "Manager", "Staff"];
+      const defaultRoles = ["System Admin", "Admin", "Company Admin", "Director", "Manager", "Staff"];
       setRoles(defaultRoles);
       localStorage.setItem("roles", JSON.stringify(defaultRoles));
     } else {

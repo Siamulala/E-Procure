@@ -18,6 +18,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from alwen.tenant import get_current_company_id
+
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -47,6 +49,34 @@ class SoftDeleteMixin:
 class SourceRowMixin:
     source_sheet: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     source_row: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class TenantMixin:
+    """Adds the owning ``company_id`` to a tenant-scoped table.
+
+    The value defaults to the active tenant context (see :mod:`alwen.tenant`)
+    so existing single-company inserts keep working without change, while
+    multi-company deployments bind the context per request.
+    """
+
+    company_id: Mapped[int] = mapped_column(
+        ForeignKey("companies.id"),
+        nullable=False,
+        index=True,
+        default=get_current_company_id,
+    )
+
+
+class Company(Base, TimestampMixin):
+    """A tenant: one company running its own procurement/inventory system."""
+
+    __tablename__ = "companies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    settings: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
 
 class UserRole(StrEnum):
@@ -83,7 +113,7 @@ class StockMovementType(StrEnum):
     ADJUSTMENT = "Adjustment"
 
 
-class Supplier(Base, TimestampMixin, SoftDeleteMixin):
+class Supplier(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "suppliers"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -105,33 +135,37 @@ class Supplier(Base, TimestampMixin, SoftDeleteMixin):
     qbo_sync_token: Mapped[str | None] = mapped_column(String(64))
 
 
-class Category(Base, TimestampMixin, SoftDeleteMixin):
+class Category(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("company_id", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
 
 
-class Unit(Base, TimestampMixin, SoftDeleteMixin):
+class Unit(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "units"
+    __table_args__ = (UniqueConstraint("company_id", "code"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
     display_name: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
-class PaymentMethod(Base, TimestampMixin, SoftDeleteMixin):
+class PaymentMethod(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "payment_methods"
+    __table_args__ = (UniqueConstraint("company_id", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
 
 
-class Project(Base, TimestampMixin, SoftDeleteMixin):
+class Project(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("company_id", "code"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     parent_project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
     budget: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
@@ -139,15 +173,16 @@ class Project(Base, TimestampMixin, SoftDeleteMixin):
     qbo_sync_token: Mapped[str | None] = mapped_column(String(64))
 
 
-class Store(Base, TimestampMixin, SoftDeleteMixin):
+class Store(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "stores"
+    __table_args__ = (UniqueConstraint("company_id", "name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
     location: Mapped[str | None] = mapped_column(String(200))
 
 
-class Staff(Base, TimestampMixin, SoftDeleteMixin):
+class Staff(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "staff"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -157,21 +192,23 @@ class Staff(Base, TimestampMixin, SoftDeleteMixin):
     technician_number: Mapped[str | None] = mapped_column(String(64))
 
 
-class User(Base, TimestampMixin, SoftDeleteMixin):
+class User(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("company_id", "email"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
     phone: Mapped[str | None] = mapped_column(String(40))
     full_name: Mapped[str] = mapped_column(String(200), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(40), nullable=False, default=UserRole.PROCUREMENT_OFFICER.value)
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     email_notifications: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
-class ApiSession(Base):
+class ApiSession(Base, TenantMixin):
     __tablename__ = "api_sessions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -182,11 +219,12 @@ class ApiSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 
-class Item(Base, TimestampMixin, SoftDeleteMixin):
+class Item(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "items"
+    __table_args__ = (UniqueConstraint("company_id", "sku"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    sku: Mapped[str | None] = mapped_column(String(80), unique=True)
+    sku: Mapped[str | None] = mapped_column(String(80), nullable=True)
     name: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text)
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
@@ -201,11 +239,12 @@ class Item(Base, TimestampMixin, SoftDeleteMixin):
     qbo_expense_account_id: Mapped[str | None] = mapped_column(String(64))
 
 
-class PurchaseRequest(Base, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
+class PurchaseRequest(Base, TenantMixin, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
     __tablename__ = "purchase_requests"
+    __table_args__ = (UniqueConstraint("company_id", "request_number"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    request_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    request_number: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     week_number: Mapped[int | None] = mapped_column(Integer)
     request_date: Mapped[date | None] = mapped_column(Date)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
@@ -217,7 +256,7 @@ class PurchaseRequest(Base, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="app")
 
 
-class PurchaseRequestLine(Base, TimestampMixin, SourceRowMixin):
+class PurchaseRequestLine(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "purchase_request_lines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -231,7 +270,7 @@ class PurchaseRequestLine(Base, TimestampMixin, SourceRowMixin):
     contract_line_id: Mapped[int | None] = mapped_column(ForeignKey("contract_lines.id"))
 
 
-class SupplierQuote(Base, TimestampMixin, SourceRowMixin):
+class SupplierQuote(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "supplier_quotes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -241,7 +280,7 @@ class SupplierQuote(Base, TimestampMixin, SourceRowMixin):
     quote_date: Mapped[date | None] = mapped_column(Date)
 
 
-class QuotationLine(Base, TimestampMixin, SourceRowMixin):
+class QuotationLine(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "quotation_lines"
     __table_args__ = (UniqueConstraint("quote_id", "request_line_id"),)
 
@@ -252,7 +291,7 @@ class QuotationLine(Base, TimestampMixin, SourceRowMixin):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
 
 
-class Approval(Base, TimestampMixin):
+class Approval(Base, TenantMixin, TimestampMixin):
     __tablename__ = "approvals"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -263,11 +302,12 @@ class Approval(Base, TimestampMixin):
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 
-class PurchaseOrder(Base, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
+class PurchaseOrder(Base, TenantMixin, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
     __tablename__ = "purchase_orders"
+    __table_args__ = (UniqueConstraint("company_id", "order_number"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    order_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    order_number: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     supplier_id: Mapped[int | None] = mapped_column(ForeignKey("suppliers.id"), index=True)
     request_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_requests.id"))
     project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
@@ -279,7 +319,7 @@ class PurchaseOrder(Base, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
     qbo_sync_token: Mapped[str | None] = mapped_column(String(64))
 
 
-class PurchaseOrderLine(Base, TimestampMixin, SourceRowMixin):
+class PurchaseOrderLine(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "purchase_order_lines"
     __table_args__ = (UniqueConstraint("request_line_id"),)
 
@@ -294,7 +334,7 @@ class PurchaseOrderLine(Base, TimestampMixin, SourceRowMixin):
     contract_line_id: Mapped[int | None] = mapped_column(ForeignKey("contract_lines.id"), index=True)
 
 
-class GoodsReceipt(Base, TimestampMixin, SourceRowMixin):
+class GoodsReceipt(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "goods_receipts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -308,7 +348,7 @@ class GoodsReceipt(Base, TimestampMixin, SourceRowMixin):
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="app")
 
 
-class GoodsReceiptLine(Base, TimestampMixin, SourceRowMixin):
+class GoodsReceiptLine(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "goods_receipt_lines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -320,7 +360,7 @@ class GoodsReceiptLine(Base, TimestampMixin, SourceRowMixin):
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
 
 
-class StockMovement(Base, TimestampMixin, SourceRowMixin):
+class StockMovement(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "stock_movements"
     __table_args__ = (Index("ix_stock_movements_item_store_movement_date", "item_id", "store_id", "movement_date"),)
 
@@ -339,9 +379,9 @@ class StockMovement(Base, TimestampMixin, SourceRowMixin):
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="app")
 
 
-class StockBalance(Base, TimestampMixin):
+class StockBalance(Base, TenantMixin, TimestampMixin):
     __tablename__ = "stock_balances"
-    __table_args__ = (UniqueConstraint("item_id", "store_id"),)
+    __table_args__ = (UniqueConstraint("company_id", "item_id", "store_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), nullable=False, index=True)
@@ -350,7 +390,7 @@ class StockBalance(Base, TimestampMixin):
     average_unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0"))
 
 
-class SupplierInvoice(Base, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
+class SupplierInvoice(Base, TenantMixin, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
     __tablename__ = "supplier_invoices"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -372,7 +412,7 @@ class SupplierInvoice(Base, TimestampMixin, SoftDeleteMixin, SourceRowMixin):
     qbo_sync_token: Mapped[str | None] = mapped_column(String(64))
 
 
-class SupplierInvoiceLine(Base, TimestampMixin, SourceRowMixin):
+class SupplierInvoiceLine(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "supplier_invoice_lines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -388,7 +428,7 @@ class SupplierInvoiceLine(Base, TimestampMixin, SourceRowMixin):
     variance_reason: Mapped[str | None] = mapped_column(Text)
 
 
-class BillPayment(Base, TimestampMixin, SourceRowMixin):
+class BillPayment(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "bill_payments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -400,10 +440,10 @@ class BillPayment(Base, TimestampMixin, SourceRowMixin):
     qbo_sync_token: Mapped[str | None] = mapped_column(String(64))
 
 
-class ProjectMonthlyBudget(Base, TimestampMixin):
+class ProjectMonthlyBudget(Base, TenantMixin, TimestampMixin):
     __tablename__ = "project_monthly_budgets"
     __table_args__ = (
-        UniqueConstraint("project_id", "year", "month"),
+        UniqueConstraint("company_id", "project_id", "year", "month"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -413,7 +453,7 @@ class ProjectMonthlyBudget(Base, TimestampMixin):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
 
 
-class ApprovalDelegation(Base, TimestampMixin):
+class ApprovalDelegation(Base, TenantMixin, TimestampMixin):
     __tablename__ = "approval_delegations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -424,7 +464,7 @@ class ApprovalDelegation(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
-class ApprovalStep(Base, TimestampMixin):
+class ApprovalStep(Base, TenantMixin, TimestampMixin):
     __tablename__ = "approval_steps"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -437,7 +477,7 @@ class ApprovalStep(Base, TimestampMixin):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class SystemAlert(Base, TimestampMixin):
+class SystemAlert(Base, TenantMixin, TimestampMixin):
     __tablename__ = "system_alerts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -449,7 +489,7 @@ class SystemAlert(Base, TimestampMixin):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class SupplierDocument(Base, TimestampMixin):
+class SupplierDocument(Base, TenantMixin, TimestampMixin):
     __tablename__ = "supplier_documents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -459,7 +499,7 @@ class SupplierDocument(Base, TimestampMixin):
     expires_on: Mapped[date | None] = mapped_column(Date)
 
 
-class GoodsRejection(Base, TimestampMixin):
+class GoodsRejection(Base, TenantMixin, TimestampMixin):
     __tablename__ = "goods_rejections"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -470,11 +510,12 @@ class GoodsRejection(Base, TimestampMixin):
     rejected_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
 
 
-class Contract(Base, TimestampMixin, SoftDeleteMixin):
+class Contract(Base, TenantMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "contracts"
+    __table_args__ = (UniqueConstraint("company_id", "contract_number"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    contract_number: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    contract_number: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"), nullable=False, index=True)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
@@ -483,7 +524,7 @@ class Contract(Base, TimestampMixin, SoftDeleteMixin):
     document_path: Mapped[str | None] = mapped_column(String(500))
 
 
-class ContractLine(Base, TimestampMixin):
+class ContractLine(Base, TenantMixin, TimestampMixin):
     __tablename__ = "contract_lines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -495,9 +536,9 @@ class ContractLine(Base, TimestampMixin):
     called_off_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False, default=Decimal("0"))
 
 
-class NotificationPreference(Base, TimestampMixin):
+class NotificationPreference(Base, TenantMixin, TimestampMixin):
     __tablename__ = "notification_preferences"
-    __table_args__ = (UniqueConstraint("user_id"),)
+    __table_args__ = (UniqueConstraint("company_id", "user_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -506,7 +547,7 @@ class NotificationPreference(Base, TimestampMixin):
     alert_kinds: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
 
 
-class Notification(Base, TimestampMixin):
+class Notification(Base, TenantMixin, TimestampMixin):
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -518,7 +559,7 @@ class Notification(Base, TimestampMixin):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
 
 
-class TaxSetting(Base, TimestampMixin):
+class TaxSetting(Base, TenantMixin, TimestampMixin):
     __tablename__ = "tax_settings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -527,9 +568,9 @@ class TaxSetting(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
-class QboEntityMapping(Base, TimestampMixin):
+class QboEntityMapping(Base, TenantMixin, TimestampMixin):
     __tablename__ = "qbo_entity_mappings"
-    __table_args__ = (UniqueConstraint("entity_type", "local_id"),)
+    __table_args__ = (UniqueConstraint("company_id", "entity_type", "local_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -538,7 +579,7 @@ class QboEntityMapping(Base, TimestampMixin):
     sync_token: Mapped[str | None] = mapped_column(String(80))
 
 
-class PPEIssue(Base, TimestampMixin, SourceRowMixin):
+class PPEIssue(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "ppe_issues"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -549,7 +590,7 @@ class PPEIssue(Base, TimestampMixin, SourceRowMixin):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="Requested")
 
 
-class PPEIssueLine(Base, TimestampMixin, SourceRowMixin):
+class PPEIssueLine(Base, TenantMixin, TimestampMixin, SourceRowMixin):
     __tablename__ = "ppe_issue_lines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -560,7 +601,7 @@ class PPEIssueLine(Base, TimestampMixin, SourceRowMixin):
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
 
 
-class ImportBatch(Base, TimestampMixin):
+class ImportBatch(Base, TenantMixin, TimestampMixin):
     __tablename__ = "import_batches"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -570,7 +611,7 @@ class ImportBatch(Base, TimestampMixin):
     report: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
 
-class ImportRow(Base, TimestampMixin):
+class ImportRow(Base, TenantMixin, TimestampMixin):
     __tablename__ = "import_rows"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -586,7 +627,7 @@ class ImportRow(Base, TimestampMixin):
     errors: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
 
 
-class AuditLog(Base):
+class AuditLog(Base, TenantMixin):
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -599,7 +640,7 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
 
 
-class QboSyncLog(Base):
+class QboSyncLog(Base, TenantMixin):
     __tablename__ = "qbo_sync_logs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -614,7 +655,7 @@ class QboSyncLog(Base):
     synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class QboConnection(Base, TimestampMixin):
+class QboConnection(Base, TenantMixin, TimestampMixin):
     __tablename__ = "qbo_connections"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -627,7 +668,7 @@ class QboConnection(Base, TimestampMixin):
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
-class QboOAuthState(Base):
+class QboOAuthState(Base, TenantMixin):
     __tablename__ = "qbo_oauth_states"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -636,9 +677,9 @@ class QboOAuthState(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
 
 
-class QboAccountMapping(Base, TimestampMixin):
+class QboAccountMapping(Base, TenantMixin, TimestampMixin):
     __tablename__ = "qbo_account_mappings"
-    __table_args__ = (UniqueConstraint("account_type", "qbo_account_id"),)
+    __table_args__ = (UniqueConstraint("company_id", "account_type", "qbo_account_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_type: Mapped[str] = mapped_column(String(32), nullable=False)

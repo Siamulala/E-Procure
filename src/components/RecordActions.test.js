@@ -13,6 +13,7 @@ const mockAddImage = jest.fn();
 jest.mock("jspdf", () => ({ jsPDF: jest.fn() }));
 jest.mock("../utils/companyBrand", () => ({
   companyLogoDataUri: "data:image/svg+xml,test",
+  getCompanyLogoDataUri: () => "data:image/svg+xml,test",
   getCompanyDetails: () => {
     const details = JSON.parse(global.localStorage.getItem("companyDetails") || "{}");
     return {

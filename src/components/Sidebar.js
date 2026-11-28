@@ -1,13 +1,14 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useInventory } from "../contexts/InventoryContext";
 import { canRoleViewMenu } from "../utils/menuAccess";
+import { SETTINGS_SECTIONS, COMPANY_ADMIN_SETTINGS_SECTIONS, SYSTEM_ADMIN_SETTINGS_SECTIONS } from "../utils/settingsSections";
+import { getCompanyLogoDataUri, companyLogoDataUri } from "../utils/companyBrand";
 import "../styles/Sidebar.css";
 
 const links = [
   { to: "/reporting", label: "Reporting", icon: "◌" },
   { to: "/support", label: "Support", icon: "✉" },
-  { to: "/settings", label: "Settings", icon: "⚙" },
 ];
 
 const groups = [
@@ -40,9 +41,16 @@ export default function Sidebar({ user }) {
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState(() => Object.fromEntries(groups.map((group) => [group.name, false])));
   const [showNotifications, setShowNotifications] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(() => location.pathname.startsWith("/settings"));
+  const [systemAdminOpen, setSystemAdminOpen] = useState(() => location.pathname.startsWith("/system-admin"));
+  useEffect(() => {
+    if (location.pathname.startsWith("/settings")) setSettingsOpen(true);
+    if (location.pathname.startsWith("/system-admin")) setSystemAdminOpen(true);
+  }, [location.pathname]);
   const visibleNotifications = notifications.filter((notification) => notification.targetRoles.includes(currentRole));
   const unreadCount = visibleNotifications.filter((notification) => !notification.read).length;
   const canViewInventory = canRoleViewMenu(user?.role, "/inventory", roleMenuPermissions);
+  const companyLogo = getCompanyLogoDataUri(user);
   const hasInventoryChildren = canViewInventory || groups.some((group) => (
     group.links.some((link) => canRoleViewMenu(user?.role, link.to, roleMenuPermissions))
   ));
@@ -57,25 +65,14 @@ export default function Sidebar({ user }) {
     <aside className="sidebar">
       <div className="sidebar-header">
         <div className="sidebar-brand">
-          <div className="brand-badge">EP</div>
-          <div>
-            <p className="sidebar-eyebrow">Procurement control</p>
-            <h2 className="sidebar-title">Easy-Procure</h2>
+          <div className="brand-badge" style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
+            {companyLogo === companyLogoDataUri ? (
+              <div style={{ fontSize: "24px", fontWeight: "bold", color: "var(--sidebar-text-strong, #fff)" }}>EP</div>
+            ) : (
+              <img src={companyLogo} alt="Company logo" style={{ maxWidth: "100%", maxHeight: "50px", objectFit: "contain" }} />
+            )}
           </div>
         </div>
-        {!user?.apiAuthenticated ? (
-          <button
-            type="button"
-            className="sidebar-notification-toggle"
-            aria-label={`Notifications, ${unreadCount} unread`}
-            aria-expanded={showNotifications}
-            aria-controls="sidebar-notifications"
-            onClick={() => setShowNotifications((isOpen) => !isOpen)}
-          >
-            <span aria-hidden="true">🔔</span>
-            {unreadCount > 0 ? <span className="sidebar-notification-count">{unreadCount}</span> : null}
-          </button>
-        ) : null}
       </div>
 
       {!user?.apiAuthenticated && showNotifications ? (
@@ -100,19 +97,8 @@ export default function Sidebar({ user }) {
         </section>
       ) : null}
 
-      {!user?.apiAuthenticated ? (
-        <label className="sidebar-role-switcher" htmlFor="inventory-role">
-          <span>Active role view</span>
-          <select id="inventory-role" value={currentRole} onChange={(event) => setCurrentRole(event.target.value)}>
-            <option value="Director">Director (Approver)</option>
-            <option value="Procurement">Procurement Team</option>
-            <option value="Requester">Department Staff</option>
-          </select>
-        </label>
-      ) : null}
-
       <div className="sidebar-section">
-        <p className="sidebar-section-label">Core modules</p>
+        <p className="sidebar-section-label">Menu</p>
         <nav className="sidebar-nav">
           <ul className="nav-list">
             {canViewDashboard ? (
@@ -192,6 +178,34 @@ export default function Sidebar({ user }) {
                 </li>
               );
             })}
+            {canRoleViewMenu(user?.role, "/settings", roleMenuPermissions) ? <li className="nav-group">
+              <button type="button" className={`nav-group-title ${location.pathname.startsWith("/settings") ? "active" : ""}`}
+                aria-expanded={settingsOpen} aria-controls="settings-submenu" onClick={() => setSettingsOpen((open) => !open)}>
+                <span className="nav-icon" aria-hidden="true">⚙</span><span>Settings</span>
+                <span className="nav-group-arrow" aria-hidden="true">{settingsOpen ? "▲" : "▼"}</span>
+              </button>
+              <ul id="settings-submenu" className="nav-sublist" hidden={!settingsOpen}>
+                {SETTINGS_SECTIONS.map((section) => <li key={section.value}>
+                  <NavLink to={`/settings/${section.value}`} className={({ isActive }) => `nav-link nav-link--nested ${isActive ? "active" : ""}`}>{section.label}</NavLink>
+                </li>)}
+                {user?.role === "Company Admin" && <li className="nav-sublist-divider"><strong className="nav-sublist-label">Company Admin</strong></li>}
+                {user?.role === "Company Admin" && COMPANY_ADMIN_SETTINGS_SECTIONS.map((section) => <li key={section.value}>
+                  <NavLink to={`/settings/${section.value}`} className={({ isActive }) => `nav-link nav-link--nested ${isActive ? "active" : ""}`}>{section.label}</NavLink>
+                </li>)}
+              </ul>
+            </li> : null}
+            {user?.role === "System Admin" ? <li className="nav-group">
+              <button type="button" className={`nav-group-title ${location.pathname.startsWith("/system-admin") ? "active" : ""}`}
+                aria-expanded={systemAdminOpen} aria-controls="system-admin-submenu" onClick={() => setSystemAdminOpen((open) => !open)}>
+                <span className="nav-icon" aria-hidden="true">👑</span><span>System Admin</span>
+                <span className="nav-group-arrow" aria-hidden="true">{systemAdminOpen ? "▲" : "▼"}</span>
+              </button>
+              <ul id="system-admin-submenu" className="nav-sublist" hidden={!systemAdminOpen}>
+                {SYSTEM_ADMIN_SETTINGS_SECTIONS.map((section) => <li key={section.value}>
+                  <NavLink to={`/system-admin/${section.value}`} className={({ isActive }) => `nav-link nav-link--nested ${isActive ? "active" : ""}`}>{section.label}</NavLink>
+                </li>)}
+              </ul>
+            </li> : null}
           </ul>
         </nav>
       </div>

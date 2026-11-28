@@ -1,5 +1,5 @@
 export const MENU_ACCESS_ITEMS = [
-  { path: "/inventory/dashboard", label: "Inventory Dashboard" },
+  { path: "/inventory/dashboard", label: "Dashboard" },
   { path: "/inventory", label: "Inventory Stock" },
   { path: "/inventory/purchase-requests", label: "Purchase Requests" },
   { path: "/inventory/quotations", label: "Purchase Quotations" },
@@ -28,7 +28,7 @@ const routeAliases = {
 
 export function canRoleViewMenu(role, path, roleMenuPermissions) {
   if (role === "Admin") return true;
-  const menuPath = routeAliases[path] || path;
+  const menuPath = path.startsWith("/settings/") ? "/settings" : routeAliases[path] || path;
   if (!MENU_ACCESS_ITEMS.some((menu) => menu.path === menuPath)) return true;
   const allowedMenus = roleMenuPermissions?.[role];
   return !Array.isArray(allowedMenus) || allowedMenus.includes(menuPath);

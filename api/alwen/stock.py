@@ -33,6 +33,7 @@ from alwen.schemas import (
     StockReturnInput,
     StockTransferInput,
 )
+from alwen.tenant import get_current_company_id
 from alwen.time_utils import BUSINESS_TIMEZONE
 
 
@@ -66,6 +67,7 @@ def _balance(db: Session, item_id: int, store_id: int) -> StockBalance:
     )
     if row is None:
         values = {
+            "company_id": get_current_company_id(),
             "item_id": item_id,
             "store_id": store_id,
             "quantity": Decimal("0"),
@@ -74,12 +76,12 @@ def _balance(db: Session, item_id: int, store_id: int) -> StockBalance:
         dialect = db.get_bind().dialect.name
         if dialect == "postgresql":
             statement = postgres_insert(StockBalance).values(**values).on_conflict_do_nothing(
-                index_elements=[StockBalance.item_id, StockBalance.store_id]
+                index_elements=[StockBalance.company_id, StockBalance.item_id, StockBalance.store_id]
             )
             db.execute(statement)
         elif dialect == "sqlite":
             statement = sqlite_insert(StockBalance).values(**values).on_conflict_do_nothing(
-                index_elements=[StockBalance.item_id, StockBalance.store_id]
+                index_elements=[StockBalance.company_id, StockBalance.item_id, StockBalance.store_id]
             )
             db.execute(statement)
         else:

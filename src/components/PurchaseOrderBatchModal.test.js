@@ -21,6 +21,7 @@ beforeEach(() => {
 jest.mock("xlsx", () => ({ ...jest.requireActual("xlsx"), writeFile: jest.fn() }));
 jest.mock("../utils/companyBrand", () => ({
   companyLogoDataUri: "data:image/svg+xml,test",
+  getCompanyLogoDataUri: () => "data:image/svg+xml,test",
   getCompanyLogoPngDataUrl: jest.fn().mockResolvedValue("data:image/png;base64,test"),
 }));
 
