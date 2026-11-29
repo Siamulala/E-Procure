@@ -3,7 +3,6 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useInventory } from "../contexts/InventoryContext";
 import { canRoleViewMenu } from "../utils/menuAccess";
 import { SETTINGS_SECTIONS, COMPANY_ADMIN_SETTINGS_SECTIONS, SYSTEM_ADMIN_SETTINGS_SECTIONS } from "../utils/settingsSections";
-import { getCompanyLogoDataUri, companyLogoDataUri } from "../utils/companyBrand";
 import "../styles/Sidebar.css";
 
 const links = [
@@ -32,7 +31,6 @@ export default function Sidebar({ user }) {
   const navigate = useNavigate();
   const {
     currentRole,
-    setCurrentRole,
     notifications,
     markNotificationRead,
     roleMenuPermissions,
@@ -50,7 +48,6 @@ export default function Sidebar({ user }) {
   const visibleNotifications = notifications.filter((notification) => notification.targetRoles.includes(currentRole));
   const unreadCount = visibleNotifications.filter((notification) => !notification.read).length;
   const canViewInventory = canRoleViewMenu(user?.role, "/inventory", roleMenuPermissions);
-  const companyLogo = getCompanyLogoDataUri(user);
   const hasInventoryChildren = canViewInventory || groups.some((group) => (
     group.links.some((link) => canRoleViewMenu(user?.role, link.to, roleMenuPermissions))
   ));
@@ -65,12 +62,8 @@ export default function Sidebar({ user }) {
     <aside className="sidebar">
       <div className="sidebar-header">
         <div className="sidebar-brand">
-          <div className="brand-badge" style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "flex-start" }}>
-            {companyLogo === companyLogoDataUri ? (
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "var(--sidebar-text-strong, #fff)" }}>EP</div>
-            ) : (
-              <img src={companyLogo} alt="Company logo" style={{ maxWidth: "100%", maxHeight: "50px", objectFit: "contain" }} />
-            )}
+          <div className="brand-badge" style={{ width: "100%", display: "flex", alignItems: "center" }}>
+            <span style={{ fontSize: "16px", fontWeight: 700, lineHeight: "1.2", color: "var(--sidebar-text-strong, #fff)" }}>Inventory Management</span>
           </div>
         </div>
       </div>

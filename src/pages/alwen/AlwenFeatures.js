@@ -15,7 +15,7 @@ const tabs = [
 const currency = (value) => new Intl.NumberFormat("en-KE", {
   style: "currency",
   currency: "KES",
-  maximumFractionDigits: 2
+  maximumFractionDigits: 0
 }).format(Number(value) || 0);
 
 function Field({ label, children }) {

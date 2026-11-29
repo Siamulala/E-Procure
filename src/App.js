@@ -51,8 +51,18 @@ function RequireAuth({ user, authReady }) {
 }
 
 function App() {
-  const [user, setUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem("user");
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (parsed?.apiAuthenticated && !sessionStorage.getItem("alwenApiToken")) return null;
+      return parsed;
+    } catch (error) {
+      return null;
+    }
+  });
+  const [authReady, setAuthReady] = useState(true);
 
   const [orders, setOrders] = useState([]);
   const [inventory, setInventory] = useState([]);

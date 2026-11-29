@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import PrintHeader from "../components/PrintHeader";
+import ActionMenu from "../components/ActionMenu";
+import html2canvas from "html2canvas";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
 import { chartColor, getTheme } from "../utils/themes";
@@ -59,7 +61,7 @@ export default function InventoryDashboard({ theme = "white" }) {
   const [month, setMonth] = useState("");
   const [selectedSupplier, setSelectedSupplier] = useState("");
   const [selectedMaterial, setSelectedMaterial] = useState("");
-  const [showActionMenu, setShowActionMenu] = useState(false);
+  const dashboardRef = useRef(null);
 
   const period = month ? `${MONTHS[Number(month) - 1]} ${year}` : year;
   const periodPrefix = month ? `${year}-${month}-` : `${year}-`;
@@ -182,25 +184,137 @@ export default function InventoryDashboard({ theme = "white" }) {
   const peakItemMonth = visibleMonthly.reduce((peak, row) => row[topItem.key] > peak[topItem.key] ? row : peak, visibleMonthly[0]);
   const topSupplier = supplierData[0];
 
+  const captureDashboard = async () => {
+    const element = dashboardRef.current;
+    if (!element) throw new Error("Dashboard is not available");
+    return html2canvas(element, {
+      backgroundColor: "#ffffff",
+      scale: 2,
+      useCORS: true,
+      onclone: (clonedDoc) => {
+        clonedDoc.querySelectorAll(".no-print").forEach((node) => {
+          node.style.display = "none";
+        });
+      },
+    });
+  };
+
+  const copyDashboard = async () => {
+    try {
+      const canvas = await captureDashboard();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (blob && navigator.clipboard && typeof window.ClipboardItem === "function") {
+        await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+        alert("Dashboard copied to clipboard.");
+      } else {
+        const link = document.createElement("a");
+        link.href = canvas.toDataURL("image/png");
+        link.download = `dashboard-${new Date().toISOString().slice(0, 10)}.png`;
+        link.click();
+        alert("Clipboard images are not supported here — the dashboard was downloaded as a PNG instead.");
+      }
+    } catch (error) {
+      alert(`Could not copy the dashboard: ${error.message}`);
+    }
+  };
+
+  const downloadDashboard = async () => {
+    try {
+      const root = dashboardRef.current;
+      if (!root) throw new Error("Dashboard is not available");
+      const { jsPDF } = await import("jspdf");
+
+      // Large landscape page (bigger than A4) so each section is readable.
+      const PAGE_W = 1120;
+      const PAGE_H = 760;
+      const MARGIN = 24;
+      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: [PAGE_W, PAGE_H] });
+
+      const targets = [];
+      const header = root.querySelector(".print-header");
+      const kpis = root.querySelector(".procurement-dashboard__kpis");
+      if (header) targets.push(header);
+      if (kpis) targets.push(kpis);
+      root.querySelectorAll(".procurement-dashboard__chart").forEach((chart) => targets.push(chart));
+      if (!targets.length) targets.push(root);
+
+      let first = true;
+      for (const target of targets) {
+        const canvas = await html2canvas(target, {
+          backgroundColor: "#ffffff",
+          scale: 2,
+          useCORS: true,
+          onclone: (clonedDoc) => {
+            clonedDoc.querySelectorAll(".no-print").forEach((node) => {
+              node.style.display = "none";
+            });
+          },
+        });
+        if (!first) pdf.addPage([PAGE_W, PAGE_H], "landscape");
+        const availW = PAGE_W - MARGIN * 2;
+        const availH = PAGE_H - MARGIN * 2;
+        const scale = Math.min(availW / canvas.width, availH / canvas.height);
+        const width = canvas.width * scale;
+        const height = canvas.height * scale;
+        pdf.addImage(canvas.toDataURL("image/png"), "PNG", (PAGE_W - width) / 2, (PAGE_H - height) / 2, width, height);
+        first = false;
+      }
+      pdf.save(`dashboard-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (error) {
+      alert(`Could not download the dashboard: ${error.message}`);
+    }
+  };
+
+  const shareDashboard = async () => {
+    try {
+      const canvas = await captureDashboard();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const file = blob
+        ? new File([blob], `dashboard-${new Date().toISOString().slice(0, 10)}.png`, { type: "image/png" })
+        : null;
+      if (file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Dashboard Report", text: "Check out this dashboard" });
+        return;
+      }
+    } catch (error) {
+      // Fall back to link sharing below if file sharing is unavailable or cancelled.
+    }
+    const shareData = { title: "Dashboard Report", text: "Check out this dashboard" };
+    if (navigator.share) {
+      navigator.share(shareData).catch(() => {});
+    } else if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(window.location.href).then(() => alert("Dashboard link copied!")).catch(() => alert("Share not supported"));
+    } else {
+      alert("Share not supported");
+    }
+  };
+
+  const copyDashboardLink = () => {
+    const url = window.location.href;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(() => alert("Dashboard link copied!")).catch(() => alert(url));
+    } else {
+      alert(url);
+    }
+  };
+
   return (
-    <div className="page-shell page-content procurement-dashboard">
+    <div className="page-shell page-content procurement-dashboard" ref={dashboardRef}>
       <PrintHeader title="Dashboard" subtitle="Procurement and stock at a glance." />
       <section className="procurement-dashboard__toolbar">
         <div><p className="procurement-dashboard__eyebrow">PROCUREMENT OVERVIEW</p></div>
         <div className="procurement-dashboard__filters no-print">
           <label>Year <select className="input-field" value={year} onChange={(event) => setYear(event.target.value)}>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
           <label>Period <select className="input-field" value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Annual</option>{MONTHS.map((name, index) => <option key={name} value={String(index + 1).padStart(2, "0")}>{name}</option>)}</select></label>
-          <div className="dashboard-actions">
-            <button type="button" className="dashboard-actions-toggle" onClick={() => setShowActionMenu(!showActionMenu)} title="More options">⋯</button>
-            {showActionMenu && (
-              <div className="dashboard-actions-menu">
-                <button type="button" onClick={() => { window.print(); setShowActionMenu(false); }} className="dashboard-action-item">Print</button>
-                <button type="button" onClick={() => { navigator.share?.({ title: "Dashboard Report", text: "Check out this dashboard" }).catch(() => alert("Share not supported")); setShowActionMenu(false); }} className="dashboard-action-item">Share</button>
-                <button type="button" onClick={() => { const element = document.querySelector(".page-content"); if (element) { const html = element.innerHTML; const blob = new Blob([html], { type: "text/html" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `dashboard-${new Date().toISOString().slice(0,10)}.html`; a.click(); } setShowActionMenu(false); }} className="dashboard-action-item">Download</button>
-                <button type="button" onClick={() => { const url = window.location.href; navigator.clipboard.writeText(url); alert("Dashboard link copied!"); setShowActionMenu(false); }} className="dashboard-action-item">Copy</button>
-              </div>
-            )}
-          </div>
+          <ActionMenu
+            items={[
+              { label: "Print", onClick: () => window.print() },
+              { label: "Copy", onClick: copyDashboard },
+              { label: "Download PDF", onClick: downloadDashboard },
+              { label: "Copy link", onClick: copyDashboardLink },
+              { label: "Share", onClick: shareDashboard },
+            ]}
+          />
         </div>
       </section>
 
@@ -223,7 +337,7 @@ export default function InventoryDashboard({ theme = "white" }) {
         <div className="procurement-dashboard__column">
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Monthly total expenditure</h2>
-          {purchases.length || hasPreviousPurchases ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+          {purchases.length || hasPreviousPurchases ? <div id="dashboard-chart-monthly-total" className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
             {month
               ? <BarChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /><Bar dataKey="total" name={year} fill={chartColors[0]} />{hasPreviousPurchases ? <Bar dataKey="previous" name={previousYear} fill={comparisonColor} /> : null}</BarChart>
               : <LineChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /><Line type="monotone" dataKey="total" name={year} stroke={chartColors[0]} strokeWidth={3} />{hasPreviousPurchases ? <Line type="monotone" dataKey="previous" name={previousYear} stroke={comparisonColor} strokeDasharray="5 5" strokeWidth={3} /> : null}</LineChart>}
@@ -238,7 +352,7 @@ export default function InventoryDashboard({ theme = "white" }) {
         </section>
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Monthly quantity purchased by item</h2>
-          {quantityComparisonRecords.length ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+          {quantityComparisonRecords.length ? <div id="dashboard-chart-quantity" className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
             {month
               ? <BarChart data={adssCoreQuantityTotals}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" /><YAxis tickFormatter={formatQuantity} /><Tooltip formatter={(value) => formatQuantity(Number(value))} /><Bar dataKey="total" name="Quantity">{adssCoreQuantityTotals.map((item, index) => <Cell key={item.key} fill={chartColors[index + 2]} />)}</Bar></BarChart>
               : <LineChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="month" /><YAxis tickFormatter={formatQuantity} /><Tooltip formatter={(value) => formatQuantity(Number(value))} /><Legend />{ADSS_CORE_ITEMS.map((item, index) => <Line key={item.key} type="monotone" dataKey={item.key} name={item.name} stroke={chartColors[index + 2]} strokeWidth={3} />)}</LineChart>}
@@ -287,7 +401,7 @@ export default function InventoryDashboard({ theme = "white" }) {
           <h2 className="panel-title">Supplier expenditure</h2>
           <label className="no-print">Supplier <select className="input-field" value={selectedSupplier} onChange={(event) => setSelectedSupplier(event.target.value)}><option value="">All suppliers</option>{[...supplierOptions].map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
           <p className="panel-copy">{supplierLabel} · {period}. Supplier selection filters the entire dashboard.</p>
-          {purchases.length ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+          {purchases.length ? <div id="dashboard-chart-supplier" className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
             <BarChart data={visibleMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Bar dataKey="total" name="Expenditure" fill={chartColors[0]} /></BarChart>
           </ResponsiveContainer></div> : <p className="panel-copy">No supplier expenditure in {period}.</p>}
           <div className="procurement-dashboard__insight">
@@ -319,7 +433,7 @@ export default function InventoryDashboard({ theme = "white" }) {
         <div className="procurement-dashboard__column">
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Monthly expenditure by item</h2>
-          {comparedItemTotal > 0 ? <div className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
+          {comparedItemTotal > 0 ? <div id="dashboard-chart-item" className="analytics-chart"><ResponsiveContainer width="100%" height="100%">
             <PieChart><Pie data={itemTotals} dataKey="total" nameKey="name" innerRadius="45%" outerRadius="75%">{itemTotals.map((item, index) => <Cell key={item.key} fill={chartColors[index]} />)}</Pie><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /></PieChart>
           </ResponsiveContainer></div> : <p className="panel-copy">No purchase value for these items in {period}.</p>}
           <table className="data-table" aria-label="Selected period item expenditure"><thead><tr><th>Item</th><th>Amount</th></tr></thead><tbody>{itemTotals.map((item) => <tr key={item.key}><td>{item.name}</td><td>{formatKsh(item.total, true)}</td></tr>)}</tbody></table>
@@ -355,7 +469,7 @@ export default function InventoryDashboard({ theme = "white" }) {
         </section>
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Purchase expenditure by category</h2>
-          {annualTotal > 0 ? <div className="analytics-chart" style={{ height: Math.max(280, categoryData.length * 35) }}><ResponsiveContainer width="100%" height="100%">
+          {annualTotal > 0 ? <div id="dashboard-chart-category" className="analytics-chart" style={{ height: Math.max(280, categoryData.length * 35) }}><ResponsiveContainer width="100%" height="100%">
             <PieChart><Pie data={categoryData} dataKey="total" nameKey="name" outerRadius="75%">{categoryData.map((row, index) => <Cell key={row.name} fill={chartColors[index % chartColors.length]} />)}</Pie><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /></PieChart>
           </ResponsiveContainer></div> : <p className="panel-copy">No category purchase value in {period}.</p>}
           <div className="procurement-dashboard__insight">
@@ -373,7 +487,7 @@ export default function InventoryDashboard({ theme = "white" }) {
               <select className="input-field" value={selectedMaterial} onChange={(event) => setSelectedMaterial(event.target.value)} style={{ display: "inline-block", width: "auto", marginLeft: "4px" }}><option value="">All materials</option>{[...materialOptions].map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
             </label>
           </div>
-          {materialPurchases.length ? <div className="analytics-chart" role="img" aria-label={`Monthly material purchase expenditure ${materialMonthly.filter(d => d.total > 0).length > 1 ? 'line' : 'bar'} chart`}><ResponsiveContainer width="100%" height="100%">
+          {materialPurchases.length ? <div id="dashboard-chart-material" className="analytics-chart" role="img" aria-label={`Monthly material purchase expenditure ${materialMonthly.filter(d => d.total > 0).length > 1 ? 'line' : 'bar'} chart`}><ResponsiveContainer width="100%" height="100%">
             {materialMonthly.filter(d => d.total > 0).length > 1 ? (
               <LineChart data={materialMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Line type="monotone" dataKey="total" name="Expenditure" stroke={chartColors[0]} strokeWidth={3} /></LineChart>
             ) : (

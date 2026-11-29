@@ -13,7 +13,6 @@ import {
 } from "chart.js";
 import { Pie, Bar, Line } from "react-chartjs-2";
 import "../styles/Pages.css";
-import CompanyLogo from "../components/CompanyLogo";
 
 ChartJS.register(
   ArcElement,
@@ -64,8 +63,8 @@ export default function Dashboard({ user, suppliers = [], orders = [], inventory
   const pendingOrders = orders.filter((order) => order.status === "Pending").length;
 
   const overviewCards = [
-    { title: "Monthly Expenditure", value: `$${monthlyExpenditure[0]?.value.toFixed(2) || "0.00"}`, icon: "📅", accent: "#ecfdf5" },
-    { title: "Annual Expenditure", value: `$${annualExpenditure.toFixed(2)}`, icon: "🧾", accent: "#eff6ff" },
+    { title: "Monthly Expenditure", value: `$${Math.round(monthlyExpenditure[0]?.value || 0)}`, icon: "📅", accent: "#ecfdf5" },
+    { title: "Annual Expenditure", value: `$${Math.round(annualExpenditure)}`, icon: "🧾", accent: "#eff6ff" },
     { title: "Low Stock Items", value: lowStockItems, icon: "⚠️", accent: "#fff7ed" },
     { title: "Pending Orders", value: pendingOrders, icon: "🛒", accent: "#fdf2f8" }
   ];
@@ -157,7 +156,6 @@ export default function Dashboard({ user, suppliers = [], orders = [], inventory
     <div className="page-shell">
       <div className="page-header">
         <div>
-          <CompanyLogo className="dashboard-print-logo" />
           <p className="page-eyebrow">Procurement intelligence</p>
           <h1 className="page-title">Hi, {displayName}</h1>
           <p className="page-subtitle">{roleName} • {inventory.length} stock entries • {activeSuppliers} active suppliers</p>
@@ -241,7 +239,7 @@ export default function Dashboard({ user, suppliers = [], orders = [], inventory
       <div className="page-card">
         <h3 className="panel-title">Procurement summary</h3>
         <p className="panel-copy" style={{ marginTop: "6px" }}>
-          You have {activeSuppliers} active supplier(s), {pendingOrders} pending order(s), and {lowStockItems} low-stock item(s) to review. The current annual spend is ${annualExpenditure.toFixed(2)} across the major categories.
+          You have {activeSuppliers} active supplier(s), {pendingOrders} pending order(s), and {lowStockItems} low-stock item(s) to review. The current annual spend is ${Math.round(annualExpenditure)} across the major categories.
         </p>
       </div>
     </div>

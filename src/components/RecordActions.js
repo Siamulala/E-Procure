@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getCompanyDetails, getCompanyLogoPngDataUrl } from "../utils/companyBrand";
 
 const csvValue = (value) => {
@@ -40,6 +40,17 @@ export default function RecordActions({
   const hasSelection = selectedRecords.length > 0;
   const editEnabled = selectedRecords.length === 1 && typeof onEdit === "function" && canEdit;
   const deleteEnabled = hasSelection && typeof onDelete === "function" && canDelete;
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleClickOutside = (event) => {
+      if (actionRootRef.current && !actionRootRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen]);
 
   const exportRecords = () => {
     if (!records.length) return;

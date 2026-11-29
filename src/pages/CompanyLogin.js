@@ -56,15 +56,7 @@ const styles = `
     max-height: 80px;
     object-fit: contain;
   }
-  .brand-company-info {
-    text-align: center;
-  }
-  .brand-company-name { font-size: 22px; font-weight: 700; color: #111827; letter-spacing: -0.02em; margin: 0; }
-  .brand-bars { display: flex; gap: 3px; align-items: flex-end; height: 24px; }
-  .brand-bars div { width: 5px; border-radius: 2px; }
-  .brand-wordmark { font-size: 24px; font-weight: 700; color: #111827; letter-spacing: -0.02em; }
-  .brand-wordmark span { color: #22c55e; }
-  .title { font-size: 18px; font-weight: 600; color: #111827; margin-bottom: 24px; }
+  .title { font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 24px; text-align: center; }
   .login-form { width: 100%; max-width: 320px; }
   .form-group { width: 100%; margin-bottom: 16px; }
   .form-group label { display: block; font-size: 13px; color: #6b7280; margin-bottom: 6px; }
@@ -176,6 +168,8 @@ export default function CompanyLogin({ onLogin }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetStep, setResetStep] = useState("request");
   const navigate = useNavigate();
+  const companyLogo = getCompanyLogoDataUri();
+  const company = getCompanyDetails();
 
   useEffect(() => {
     const storedUsers = JSON.parse(localStorage.getItem("users") || "[]");
@@ -388,17 +382,10 @@ export default function CompanyLogin({ onLogin }) {
 
         <section className="form-side">
           <div className="brand">
-            <div className="brand-bars" aria-hidden="true">
-              <div style={{ height: 12, background: "#22c55e" }} />
-              <div style={{ height: 20, background: "#22c55e" }} />
-              <div style={{ height: 14, background: "#38bdf8" }} />
-            </div>
-            <div className="brand-wordmark">
-              Fibr<span>/</span>/<span>Connect</span>
-            </div>
+            <img className="brand-logo" src={companyLogo} alt={`${company.name} logo`} decoding="sync" loading="eager" />
           </div>
 
-          <h1 className="title">{isForgotPassword ? "Reset password" : "Administrator login"}</h1>
+          <h1 className="title">{isForgotPassword ? "Reset password" : "Administrator Login"}</h1>
 
           {errorMessage ? <div className="error-message">{errorMessage}</div> : null}
           {successMessage ? <div className="success-message">{successMessage}</div> : null}

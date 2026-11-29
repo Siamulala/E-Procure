@@ -1,12 +1,32 @@
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getCompanyLogoDataUri } from "../utils/companyBrand";
 import "../styles/Navbar.css";
 
 export default function Navbar({ user, onLogout, notifications = [], onSearch }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const navRef = useRef(null);
   const [search, setSearch] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const companyLogo = getCompanyLogoDataUri(user);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (navRef.current && !navRef.current.contains(event.target)) {
+        setShowMenu(false);
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    setShowMenu(false);
+    setShowNotifications(false);
+  }, [location.pathname]);
 
   const filteredNotifications = useMemo(() => {
     if (!search.trim()) return notifications;
@@ -27,10 +47,10 @@ export default function Navbar({ user, onLogout, notifications = [], onSearch })
   };
 
   return (
-    <nav className="navbar">
+    <nav className="navbar" ref={navRef}>
       <div className="navbar-container">
         <div className="navbar-brand">
-          <h1>Inventory Management</h1>
+          <img className="navbar-logo" src={companyLogo} alt="Company logo" decoding="sync" loading="eager" />
         </div>
 
         <form className="navbar-search" onSubmit={handleSearchSubmit}>
@@ -45,10 +65,10 @@ export default function Navbar({ user, onLogout, notifications = [], onSearch })
         </form>
 
         <div className="navbar-menu">
-          <button className="icon-btn" type="button" onClick={() => setShowNotifications((value) => !value)}>
+          <button className="icon-btn" type="button" onClick={() => { setShowNotifications((value) => !value); setShowMenu(false); }}>
             🔔
           </button>
-          <div className="navbar-user" onClick={() => setShowMenu((value) => !value)}>
+          <div className="navbar-user" onClick={() => { setShowMenu((value) => !value); setShowNotifications(false); }}>
             <span className="user-avatar">{user?.profilePic ? <img src={user.profilePic} alt="" /> : "👤"}</span>
             <span className="user-name">{user?.name || "Guest"}</span>
           </div>

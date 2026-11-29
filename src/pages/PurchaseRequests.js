@@ -20,7 +20,6 @@ export default function PurchaseRequests() {
     deletePurchaseRequests,
     updatePRStatus,
     currentRole,
-    quotations,
   } = useInventory();
   const navigate = useNavigate();
   const activeItems = items.filter((item) => !item.archived);
@@ -202,14 +201,9 @@ export default function PurchaseRequests() {
             }, 0), true),
             Status: request.status,
           })}
-          onEdit={currentRole === "Requester" ? startEdit : undefined}
-          onDelete={currentRole === "Requester" ? deleteSelected : undefined}
+          onEdit={startEdit}
+          onDelete={deleteSelected}
           onUpload={currentRole === "Requester" ? () => { setMessage(""); setImportOpen(true); } : undefined}
-          canEdit={selectedRequests.length === 1 && selectedRequests[0].status === "Pending Approval"}
-          canDelete={selectedRequests.every((request) => (
-            request.status === "Pending Approval"
-            && !quotations.some((quotation) => quotation.prId === request.id)
-          ))}
         />
         <table className="data-table">
           <thead>

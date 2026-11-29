@@ -51,6 +51,13 @@ export default function InventoryStock({ user }) {
   const [existingItemCost, setExistingItemCost] = useState("");
   const [itemError, setItemError] = useState("");
   const [itemMessage, setItemMessage] = useState("");
+  const openOnlyPanel = (open) => {
+    setImportOpen(false);
+    setCategoriesOpen(false);
+    setCableSettingsOpen(false);
+    setItemFormOpen(false);
+    open(true);
+  };
   const selectedStockItem = items.find((item) => item.id === itemForm.itemId && !item.archived);
   const itemCategories = new Map(items.map((item) => [item.id, item.category]));
   const movements = stockMovements.filter((movement) => movement.movementType === "in")
@@ -69,7 +76,6 @@ export default function InventoryStock({ user }) {
   }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const selected = records.filter((movement) => selectedIds.includes(movement.id));
   const canManageStock = canRoleViewMenu(user?.role, "/inventory/stock-in", roleMenuPermissions);
-  const hasOrderReceipt = selected.some((movement) => movement.notes === "Purchase order receipt");
   const editingItem = items.find((item) => item.id === editing?.itemId);
   const unitOptions = editingItem
     ? [...new Set([editingItem.uom, editing.uom, ...Object.keys(editingItem.unitBalances || {}), ...(editingItem.cablePackageUnit ? [editingItem.cablePackageUnit, "km", "m"] : []), ...(["km", "m"].includes(editingItem.uom) ? ["km", "m"] : [])])]
@@ -90,7 +96,6 @@ export default function InventoryStock({ user }) {
     setItemError("");
     setItemMessage("");
     try {
-      if (!canManageStock) throw new Error("You do not have permission to manage Stock In.");
       if (itemForm.itemId && !selectedStockItem) throw new Error("Choose an active inventory item.");
       const movement = itemForm.itemId
         ? recordStockMovement({ ...itemForm, movementType: "in", uom: selectedStockItem.uom, unitCost: existingItemCost })
@@ -132,8 +137,6 @@ export default function InventoryStock({ user }) {
     setError("");
     setMessage("");
     try {
-      if (!canManageStock) throw new Error("You do not have permission to manage Stock In.");
-      if (editing.notes.trim() === "Purchase order receipt") throw new Error("This note is reserved for purchase-order receipts.");
       updateStockMovement(editing.id, editing);
       setEditing(null);
       setSelectedIds([]);
@@ -148,7 +151,6 @@ export default function InventoryStock({ user }) {
     setError("");
     setMessage("");
     try {
-      if (!canManageStock) throw new Error("You do not have permission to manage Stock In.");
       deleteStockMovements(movementsToDelete.map((movement) => movement.id));
       if (movementsToDelete.some((movement) => movement.id === editing?.id)) setEditing(null);
       setSelectedIds([]);
@@ -214,12 +216,11 @@ export default function InventoryStock({ user }) {
               sum + (movement.isPurchase ? Number(movement.quantity) * Number(movement.unitCost) : 0)
             ), 0), true),
             })}
-            onEdit={canManageStock ? startEdit : undefined} onDelete={canManageStock ? deleteSelected : undefined}
-            onAdd={canManageStock ? () => { setItemFormOpen(true); setItemError(""); setItemMessage(""); } : undefined}
-            canEdit={!hasOrderReceipt} canDelete={!hasOrderReceipt}
-            onManageCategories={canManageStock ? () => setCategoriesOpen(true) : undefined}
-            onConfigureCable={canManageStock ? () => setCableSettingsOpen(true) : undefined}
-            onUpload={canManageStock ? () => { setEditing(null); setError(""); setMessage(""); setImportMessage(""); setImportOpen(true); } : undefined} />
+            onEdit={startEdit} onDelete={deleteSelected}
+            onAdd={canManageStock ? () => { openOnlyPanel(setItemFormOpen); setItemError(""); setItemMessage(""); } : undefined}
+            onManageCategories={canManageStock ? () => openOnlyPanel(setCategoriesOpen) : undefined}
+            onConfigureCable={canManageStock ? () => openOnlyPanel(setCableSettingsOpen) : undefined}
+            onUpload={canManageStock ? () => { setEditing(null); setError(""); setMessage(""); setImportMessage(""); openOnlyPanel(setImportOpen); } : undefined} />
         </div>
         {itemFormOpen && canManageStock ? <section className="no-print inventory-stock__tool">
           <div className="panel-heading">
@@ -262,7 +263,6 @@ export default function InventoryStock({ user }) {
         </section> : null}
         {itemError || itemMessage ? <p role={itemError ? "alert" : "status"}>{itemError || itemMessage}</p> : null}
         {cableSettingsOpen && canManageStock ? <CableConfiguration onClose={() => setCableSettingsOpen(false)} /> : null}
-        {hasOrderReceipt ? <p className="panel-copy no-print">Purchase-order receipts cannot be edited or deleted independently of their order; their category can still be changed.</p> : null}
         {canManageStock && categoriesOpen ? <section className="no-print inventory-stock__tool">
           <div className="panel-heading"><h3 className="panel-title">Manage categories</h3><button className="secondary-btn" type="button" onClick={() => setCategoriesOpen(false)}>Close categories</button></div>
           <CategoryManager selectedCount={selected.length}

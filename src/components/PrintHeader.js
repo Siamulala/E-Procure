@@ -14,11 +14,12 @@ export default function PrintHeader({ title, subtitle }) {
       <header className="print-header">
         <div>
           <CompanyLogo className="print-company-logo" />
-          <div className="print-company-details">
-            <strong>{company.name}</strong>
-            {company.address ? <span>{company.address}</span> : null}
-            {contactDetails ? <span>{contactDetails}</span> : null}
-          </div>
+          {company.address || contactDetails ? (
+            <div className="print-company-details">
+              {company.address ? <span>{company.address}</span> : null}
+              {contactDetails ? <span>{contactDetails}</span> : null}
+            </div>
+          ) : null}
           <h1 className="page-title">{title}</h1>
           {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
           <p className="print-header-date">Printed on: {new Date().toLocaleString()}</p>

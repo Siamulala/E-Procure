@@ -774,12 +774,27 @@ function StockMovementView({ movementType, user }) {
   const [movementFormOpen, setMovementFormOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [cableSettingsOpen, setCableSettingsOpen] = useState(false);
+  const openMovementForm = () => {
+    setCategoriesOpen(false);
+    setCableSettingsOpen(false);
+    setMovementFormOpen(true);
+  };
+  const openCategories = () => {
+    setMovementFormOpen(false);
+    setCableSettingsOpen(false);
+    setCategoriesOpen(true);
+  };
+  const openCableSettings = () => {
+    setMovementFormOpen(false);
+    setCategoriesOpen(false);
+    setCableSettingsOpen(true);
+  };
   const title = movementType === "in" ? "Stock in" : "Stock out";
   const canManageStock = canRoleViewMenu(user?.role, "/inventory/stock-in", roleMenuPermissions);
   const canRecordMovement = canRoleViewMenu(user?.role, `/inventory/stock-${movementType}`, roleMenuPermissions);
   const matchesSearch = createStockMovementSearch(supplierInvoices, purchaseOrders, suppliers);
   const movements = stockMovements.filter((movement) => movement.movementType === movementType && matchesSearch(movement, search));
-  const selectableMovements = movements.filter((movement) => movement.notes !== "Purchase order receipt");
+  const selectableMovements = movements;
   const selectedMovements = selectableMovements.filter((movement) => selectedIds.includes(movement.id));
   const selectedItem = items.find((item) => item.id === form.itemId);
   const movementUnitOptions = selectedItem
@@ -809,7 +824,7 @@ function StockMovementView({ movementType, user }) {
 
   const startEdit = (movement) => {
     setEditingMovementId(movement.id);
-    setMovementFormOpen(true);
+    openMovementForm();
     setForm({
       itemId: movement.itemId,
       uom: movement.uom,
@@ -921,10 +936,10 @@ function StockMovementView({ movementType, user }) {
           })}
           onEdit={startEdit}
           onDelete={deleteSelected}
-          onAdd={canRecordMovement ? () => setMovementFormOpen(true) : undefined}
+          onAdd={canRecordMovement ? openMovementForm : undefined}
           addLabel={movementType === "in" ? "Record Stock In" : "Record Stock Out"}
-          onManageCategories={canManageStock ? () => setCategoriesOpen(true) : undefined}
-          onConfigureCable={canManageStock ? () => setCableSettingsOpen(true) : undefined}
+          onManageCategories={canManageStock ? openCategories : undefined}
+          onConfigureCable={canManageStock ? openCableSettings : undefined}
         />
         <label className="no-print">Search movements
           <input className="input-field" type="search" value={search} onChange={(event) => {
@@ -1130,7 +1145,7 @@ function PurchaseOrdersView() {
         id: invoice.id,
         number: invoice.number,
         date: invoice.date,
-        amount: (invoice.amountCents / 100).toFixed(2),
+        amount: Math.round(invoice.amountCents / 100),
       })),
     });
     setError("");
@@ -1362,8 +1377,8 @@ function PurchaseOrdersView() {
               }).join("\n"),
               Total: formatKsh(order.lineItems.reduce((sum, line) => sum + Number(line.quantity) * Number(line.unitCost), 0), true),
             })}
-            onEdit={canCreate ? startEdit : undefined}
-            onDelete={canCreate ? deleteSelectedOrders : undefined}
+            onEdit={startEdit}
+            onDelete={deleteSelectedOrders}
             canEdit={selectedRecords.length === 1}
           />
           <p className="po-selection-hint no-print">

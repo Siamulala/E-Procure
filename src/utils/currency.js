@@ -1,8 +1,8 @@
-export function formatKsh(amount, showDecimals = false) {
+export function formatKsh(amount) {
   const num = Number(amount) || 0;
   const formattedAmount = new Intl.NumberFormat("en-KE", {
-    minimumFractionDigits: showDecimals ? 2 : 0,
-    maximumFractionDigits: showDecimals ? 2 : 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(num);
   return `KSh ${formattedAmount}`;
 }

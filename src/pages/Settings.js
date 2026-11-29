@@ -3,8 +3,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useInventory } from "../contexts/InventoryContext";
 import { MENU_ACCESS_ITEMS } from "../utils/menuAccess";
 import { THEMES } from "../utils/themes";
-import { SETTINGS_SECTIONS, COMPANY_ADMIN_SETTINGS_SECTIONS, SYSTEM_ADMIN_SETTINGS_SECTIONS } from "../utils/settingsSections";
-import { companyLogoDataUri, getCompanyLogoDataUri, setSystemCompanyLogo } from "../utils/companyBrand";
+import { companyLogoDataUri, getCompanyLogoDataUri, setCompanyLogo, setSystemCompanyLogo } from "../utils/companyBrand";
 
 export default function Settings({ user, setUser, theme = "white", onThemeChange, section = "account", font = "system", contrast = "standard", onPreferenceChange }) {
   const { roleMenuPermissions, setRoleMenuPermissions } = useInventory();
@@ -34,6 +33,7 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
     };
   });
   const [systemLogoPreview, setSystemLogoPreview] = useState(() => getCompanyLogoDataUri());
+  const [companyLogoPreview, setCompanyLogoPreview] = useState(() => getCompanyLogoDataUri());
   const [companies, setCompanies] = useState(() => {
     const stored = JSON.parse(localStorage.getItem("systemCompanies") || "null");
     return stored || [
@@ -184,6 +184,24 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
     }
     const reader = new FileReader();
     reader.onload = () => onPreferenceChange("logo", reader.result);
+    reader.onerror = () => alert("Could not read the logo.");
+    reader.readAsDataURL(file);
+  };
+
+  const handleCompanyLogoUpload = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 1024 * 1024) {
+      alert("Choose a PNG, JPEG or WebP logo smaller than 1 MB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCompanyLogoPreview(reader.result);
+      setCompanyLogo(reader.result);
+      alert("Company logo updated. It will appear in document headers.");
+    };
     reader.onerror = () => alert("Could not read the logo.");
     reader.readAsDataURL(file);
   };
@@ -561,7 +579,7 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
         <label htmlFor="settings-logo">Company logo for navigation and documents</label>
         <div style={{ marginBottom: "16px", padding: "16px", backgroundColor: "#f9fafb", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
           <p className="panel-copy" style={{ marginBottom: "12px" }}>Current logo:</p>
-          <img src={getCompanyLogoDataUri(user)} alt="Current company logo" style={{ width: "240px", height: "auto", maxHeight: "140px", objectFit: "contain", backgroundColor: "#fff", padding: "8px", borderRadius: "4px", border: "1px solid #d1d5db" }} />
+          <img src={getCompanyLogoDataUri(user)} alt="Current company logo" style={{ width: "240px", height: "auto", maxHeight: "140px", objectFit: "contain", border: "none", background: "transparent" }} />
         </div>
         <input id="settings-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogoUpload} disabled={!onPreferenceChange} />
         <button type="button" className="secondary-btn" onClick={() => onPreferenceChange("logo", "")} disabled={!onPreferenceChange}>Restore default logo</button>
@@ -593,16 +611,26 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
         <p>English is currently available. Kiswahili translation is not yet available across the application.</p>
       </section>}
 
-      {section === "company" && isCompanyAdmin && <section className="settings-appearance">
-        <h2>Company Details</h2>
-        <p className="panel-copy">These details appear in generated documents and navigation. Shared by all users on this browser.</p>
-        <form onSubmit={(e) => { e.preventDefault(); localStorage.setItem("companyDetails", JSON.stringify(companyDetails)); alert("Company details saved successfully!"); }}>
+      {section === "company-profile" && isCompanyAdmin && <section className="settings-appearance">
+        <h2>Company Profile</h2>
+        <p className="panel-copy">These details appear in the header of printed, shared, and downloaded documents. Only a Company Admin can change them, and they are shared by all users on this browser.</p>
+        <form onSubmit={(e) => { e.preventDefault(); localStorage.setItem("companyDetails", JSON.stringify(companyDetails)); alert("Company profile saved successfully!"); }}>
           <label>Company Name<input className="input-field" type="text" value={companyDetails.name} onChange={(e) => setCompanyDetails({ ...companyDetails, name: e.target.value })} required /></label>
           <label>Address<input className="input-field" type="text" value={companyDetails.address} onChange={(e) => setCompanyDetails({ ...companyDetails, address: e.target.value })} /></label>
           <label>Phone<input className="input-field" type="tel" value={companyDetails.phone} onChange={(e) => setCompanyDetails({ ...companyDetails, phone: e.target.value })} /></label>
           <label>Email<input className="input-field" type="email" value={companyDetails.email} onChange={(e) => setCompanyDetails({ ...companyDetails, email: e.target.value })} /></label>
-          <button type="submit" className="primary-btn">Save Company Details</button>
+          <button type="submit" className="primary-btn">Save Company Profile</button>
         </form>
+        <div style={{ marginTop: "24px" }}>
+          <label>Company logo</label>
+          <div style={{ marginBottom: "16px", padding: "16px", backgroundColor: "#f9fafb", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
+            <p className="panel-copy" style={{ marginBottom: "12px" }}>Current company logo:</p>
+            <img src={companyLogoPreview} alt="Current company logo" style={{ width: "240px", height: "auto", maxHeight: "140px", objectFit: "contain", border: "none", background: "transparent" }} />
+          </div>
+          <input id="company-profile-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={handleCompanyLogoUpload} />
+          <button type="button" className="secondary-btn" onClick={() => { setCompanyLogoPreview(companyLogoDataUri); setCompanyLogo(""); }}>Restore default logo</button>
+          <p className="panel-copy">Shared by all users on this browser. Supported formats: PNG, JPEG, WebP (max 1 MB).</p>
+        </div>
       </section>}
 
       {/* System Admin: Company Branding Section */}
@@ -620,7 +648,7 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
           <label>System Logo</label>
           <div style={{ marginBottom: "16px", padding: "16px", backgroundColor: "#f9fafb", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
             <p className="panel-copy" style={{ marginBottom: "12px" }}>Current system logo:</p>
-            <img src={systemLogoPreview} alt="Current system logo" style={{ width: "240px", height: "auto", maxHeight: "140px", objectFit: "contain", backgroundColor: "#fff", padding: "8px", borderRadius: "4px", border: "1px solid #d1d5db" }} />
+            <img src={systemLogoPreview} alt="Current system logo" style={{ width: "240px", height: "auto", maxHeight: "140px", objectFit: "contain", border: "none", background: "transparent" }} />
           </div>
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => {
             const file = e.target.files[0];
@@ -713,7 +741,7 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
       </section>}
 
       {/* System Admin: Company Management Section */}
-      {section === "companies" && isSystemAdmin && <section className="settings-appearance">
+      {section === "companies" && isSystemAdmin && <section className="settings-appearance" style={{ maxWidth: "100%" }}>
         {!selectedCompanyId ? (
           <div>
             <h2>Company Profiles</h2>
@@ -729,8 +757,8 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
                 {editingCompanyId && <button type="button" style={{ gridColumn: "span 1", padding: "12px", backgroundColor: "#fff", color: "#0A0A0A", border: "none", borderRadius: "5px", cursor: "pointer" }} onClick={() => { setEditingCompanyId(null); setNewCompanyForm({ name: "", address: "", phone: "", email: "" }); }}>Cancel</button>}
               </form>
             </div>
-            <table border="1" cellPadding="10" style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
-              <thead style={{ backgroundColor: "#f0f0f0" }}>
+            <table className="data-table" style={{ width: "100%", marginBottom: "20px" }}>
+              <thead>
                 <tr><th>Company Name</th><th>Address</th><th>Phone</th><th>Email</th><th>Users</th><th>Actions</th></tr>
               </thead>
               <tbody>
@@ -743,9 +771,11 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
                       <td>{c.phone || "—"}</td>
                       <td>{c.email || "—"}</td>
                       <td>{userCount}</td>
-                      <td style={{ display: "flex", gap: "8" }}>
-                        <button onClick={() => { handleSelectCompany(c.id); handleEditCompany(c.id); }} style={{ padding: "6px 12px", backgroundColor: "#f0f0f0", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Edit Details</button>
-                        {companies.length > 1 ? <button onClick={() => handleDeleteCompany(c.id)} style={{ padding: "6px 12px", backgroundColor: "#f44336", color: "#fff", border: "none", borderRadius: "5px" }}>Delete</button> : null}
+                      <td>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                          <button onClick={() => { handleSelectCompany(c.id); handleEditCompany(c.id); }} style={{ padding: "6px 12px", backgroundColor: "#f0f0f0", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Edit Details</button>
+                          {companies.length > 1 ? <button onClick={() => handleDeleteCompany(c.id)} style={{ padding: "6px 12px", backgroundColor: "#f44336", color: "#fff", border: "none", borderRadius: "5px" }}>Delete</button> : null}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -762,7 +792,7 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px", marginBottom: "20px" }}>
-              <div style={{ padding: "20px", background: "#f9fafb", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
+              <div style={{ padding: 0 }}>
                 <h3 style={{ marginTop: 0 }}>Company Details</h3>
                 <p><strong>Name:</strong> {companies.find(c => c.id === selectedCompanyId)?.name}</p>
                 <p><strong>Address:</strong> {companies.find(c => c.id === selectedCompanyId)?.address || "—"}</p>
@@ -784,7 +814,7 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
                   <button type="button" onClick={() => { const c = companies.find(c => c.id === selectedCompanyId); setEditingCompanyId(selectedCompanyId); setNewCompanyForm({ name: c.name, address: c.address, phone: c.phone, email: c.email }); }} style={{ padding: "8px 16px", backgroundColor: "#fff", color: "#0A0A0A", border: "1px solid #ddd", borderRadius: "5px", cursor: "pointer" }}>Edit Details</button>
                 )}
               </div>
-              <div style={{ padding: "20px", background: "#f9fafb", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
+              <div style={{ padding: 0 }}>
                 <h3 style={{ marginTop: 0 }}>Company Users</h3>
                 <p style={{ fontSize: "14px", color: "#666" }}>{(companyUsers[selectedCompanyId] || []).length} user(s)</p>
                 <div style={{ marginTop: "16px" }}>
@@ -799,8 +829,8 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
                 </div>
               </div>
             </div>
-            <table border="1" cellPadding="10" style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead style={{ backgroundColor: "#f0f0f0" }}>
+            <table className="data-table" style={{ width: "100%" }}>
+              <thead>
                 <tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr>
               </thead>
               <tbody>
@@ -809,18 +839,20 @@ export default function Settings({ user, setUser, theme = "white", onThemeChange
                     <td>{u.name}</td>
                     <td>{u.email}</td>
                     <td>{editingCompanyUserId === u.id ? <select value={newCompanyUserForm.role} onChange={(e) => setNewCompanyUserForm({ ...newCompanyUserForm, role: e.target.value })} style={{ padding: "6px", borderRadius: "5px" }}>{roles.map(r => <option key={r} value={r}>{r}</option>)}</select> : u.role}</td>
-                    <td style={{ display: "flex", gap: "8" }}>
-                      {editingCompanyUserId === u.id ? (
-                        <>
-                          <button onClick={handleSaveCompanyUserEdit} style={{ padding: "6px 12px", backgroundColor: "#fff", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Save</button>
-                          <button onClick={() => { setEditingCompanyUserId(null); setNewCompanyUserForm({ name: "", email: "", role: "Staff", password: "" }); }} style={{ padding: "6px 12px", backgroundColor: "#f0f0f0", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Cancel</button>
-                        </>
-                      ) : (
-                        <>
-                          <button onClick={() => handleEditCompanyUser(u.id)} style={{ padding: "6px 12px", backgroundColor: "#f0f0f0", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Edit</button>
-                          <button onClick={() => handleDeleteCompanyUser(u.id)} style={{ padding: "6px 12px", backgroundColor: "#f44336", color: "#fff", border: "none", borderRadius: "5px" }}>Delete</button>
-                        </>
-                      )}
+                    <td>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        {editingCompanyUserId === u.id ? (
+                          <>
+                            <button onClick={handleSaveCompanyUserEdit} style={{ padding: "6px 12px", backgroundColor: "#fff", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Save</button>
+                            <button onClick={() => { setEditingCompanyUserId(null); setNewCompanyUserForm({ name: "", email: "", role: "Staff", password: "" }); }} style={{ padding: "6px 12px", backgroundColor: "#f0f0f0", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Cancel</button>
+                          </>
+                        ) : (
+                          <>
+                            <button onClick={() => handleEditCompanyUser(u.id)} style={{ padding: "6px 12px", backgroundColor: "#f0f0f0", color: "#0A0A0A", border: "none", borderRadius: "5px" }}>Edit</button>
+                            <button onClick={() => handleDeleteCompanyUser(u.id)} style={{ padding: "6px 12px", backgroundColor: "#f44336", color: "#fff", border: "none", borderRadius: "5px" }}>Delete</button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

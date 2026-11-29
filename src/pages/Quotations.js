@@ -243,10 +243,8 @@ export default function Quotations() {
             "Total bid": formatKsh(quotation.lineItems.reduce((sum, line) => sum + Number(line.quantity) * Number(line.quotedUnitCost), 0), true),
             Status: quotation.status,
           })}
-          onEdit={canCreateOrSelect ? startEdit : undefined}
-          onDelete={canCreateOrSelect ? deleteSelected : undefined}
-          canEdit={selectedQuotations.length === 1 && selectedQuotations[0].status === "Submitted"}
-          canDelete={selectedQuotations.every((quotation) => quotation.status === "Submitted")}
+          onEdit={startEdit}
+          onDelete={deleteSelected}
         />
         <table className="data-table">
           <thead>

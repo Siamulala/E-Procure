@@ -23,10 +23,10 @@
   width: 260px;
   background: linear-gradient(140deg, var(--theme-sidebar-start, #172554) 0%, var(--sidebar-end, var(--theme-accent-dark, #1d4ed8)) 100%);
   color: var(--sidebar-text);
-  height: 100vh;
+  height: calc(100vh - 72px);
   position: fixed;
   left: 0;
-  top: 0;
+  top: 72px;
   box-shadow: 12px 0 40px rgba(15, 23, 42, 0.22);
   overflow-y: auto;
   display: flex;

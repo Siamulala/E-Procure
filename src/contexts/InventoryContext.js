@@ -908,9 +908,6 @@ export function InventoryProvider({ children }) {
     if (!selectedIds.size || movementsToDelete.length !== selectedIds.size) {
       throw new Error("One or more stock movement records could not be found.");
     }
-    if (movementsToDelete.some((movement) => movement.notes === "Purchase order receipt")) {
-      throw new Error("Purchase-order receipt movements cannot be deleted independently of their purchase order.");
-    }
 
     const stockAdjustments = new Map();
     movementsToDelete.forEach((movement) => {
@@ -953,9 +950,6 @@ export function InventoryProvider({ children }) {
   const updateStockMovement = (movementId, updates) => {
     const movement = stockMovements.find((entry) => entry.id === movementId);
     if (!movement) throw new Error("Stock movement record was not found.");
-    if (movement.notes === "Purchase order receipt") {
-      throw new Error("Purchase-order receipt movements cannot be edited independently of their purchase order.");
-    }
     if (!["in", "out"].includes(movement.movementType)) throw new Error("The stock movement type is invalid.");
 
     const movementDate = String(updates.date || "").trim();
@@ -1375,7 +1369,6 @@ export function InventoryProvider({ children }) {
   const updatePurchaseRequest = (requestId, updates) => {
     const request = purchaseRequests.find((entry) => entry.id === requestId);
     if (!request) throw new Error("Purchase request was not found.");
-    if (request.status !== "Pending Approval") throw new Error("Only pending purchase requests can be edited.");
     const cleanRequestedBy = String(updates.requestedBy || "").trim();
     const cleanDepartment = String(updates.department || "").trim();
     if (!cleanRequestedBy || !cleanDepartment) throw new Error("Requester and department are required.");
@@ -1405,9 +1398,6 @@ export function InventoryProvider({ children }) {
     const selectedRequests = purchaseRequests.filter((request) => selectedIds.has(request.id));
     if (!selectedIds.size || selectedRequests.length !== selectedIds.size) {
       throw new Error("One or more purchase requests could not be found.");
-    }
-    if (selectedRequests.some((request) => request.status !== "Pending Approval")) {
-      throw new Error("Only pending purchase requests can be deleted.");
     }
     if (selectedRequests.some((request) => quotations.some((quotation) => quotation.prId === request.id))) {
       throw new Error("Purchase requests with quotation history cannot be deleted.");
@@ -1481,7 +1471,6 @@ export function InventoryProvider({ children }) {
   const updateQuotation = (quotationId, updates) => {
     const quotation = quotations.find((entry) => entry.id === quotationId);
     if (!quotation) throw new Error("Quotation was not found.");
-    if (quotation.status !== "Submitted") throw new Error("Only submitted quotations can be edited.");
     const request = quotation.prId ? purchaseRequests.find((entry) => entry.id === quotation.prId) : null;
     if (quotation.prId && (!request || !["Approved", "Quoted"].includes(request.status))) {
       throw new Error("Only quotations linked to approved purchase requests can be edited.");
@@ -1523,9 +1512,6 @@ export function InventoryProvider({ children }) {
     const selectedQuotations = quotations.filter((quotation) => selectedIds.has(quotation.id));
     if (!selectedIds.size || selectedQuotations.length !== selectedIds.size) {
       throw new Error("One or more quotations could not be found.");
-    }
-    if (selectedQuotations.some((quotation) => quotation.status !== "Submitted")) {
-      throw new Error("Only submitted quotations can be deleted.");
     }
     if (selectedQuotations.some((quotation) => purchaseOrders.some((order) => order.quotationId === quotation.id))) {
       throw new Error("Quotations linked to purchase orders cannot be deleted.");

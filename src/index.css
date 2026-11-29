@@ -140,12 +140,6 @@ code {
     display: table-row !important;
   }
 
-  .dashboard-print-logo {
-    display: block !important;
-    width: 205px;
-    margin-bottom: 12px;
-  }
-
   .print-header-date {
     display: block !important;
   }

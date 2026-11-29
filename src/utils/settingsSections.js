@@ -7,7 +7,7 @@ export const SETTINGS_SECTIONS = [
 ];
 
 export const COMPANY_ADMIN_SETTINGS_SECTIONS = [
-  { value: "company", label: "Company" },
+  { value: "company-profile", label: "Company Profile" },
 ];
 
 export const SYSTEM_ADMIN_SETTINGS_SECTIONS = [

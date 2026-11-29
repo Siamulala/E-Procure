@@ -8,12 +8,18 @@ afterEach(() => {
 
 test("company logos are selected per signed-in account", () => {
   const first = { email: "first@example.com" };
-  const second = { email: "second@example.com" };
   const logo = "data:image/png;base64,YWJj";
   localStorage.setItem(userPreferenceKey(first, "logo"), logo);
   localStorage.setItem("user", JSON.stringify(first));
   expect(getCompanyLogoDataUri()).toBe(logo);
-  expect(getCompanyLogoDataUri(second)).toBe(companyLogoDataUri);
+});
+
+test("non-admins never fall back to the default product logo", () => {
+  expect(getCompanyLogoDataUri({ email: "second@example.com" })).not.toBe(companyLogoDataUri);
+});
+
+test("system admins fall back to the default logo when none is configured", () => {
+  expect(getCompanyLogoDataUri({ email: "admin@example.com", role: "System Admin" })).toBe(companyLogoDataUri);
 });
 
 test("PDF logo conversion preserves aspect ratio inside the document canvas", async () => {

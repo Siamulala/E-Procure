@@ -42,10 +42,6 @@
   margin-bottom: 12px;
 }
 
-.dashboard-print-logo {
-  display: none;
-}
-
 .voucher-company-logo {
   width: 230px;
   margin-bottom: 10px;
@@ -897,6 +893,19 @@ td.inventory-stock__date {
   border: 1px dashed #cbd5e1;
   border-radius: 10px;
   text-align: center;
+}
+
+.chart-actions {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 12px;
+}
+
+.chart-actions .dashboard-actions-toggle {
+  min-width: 40px;
+  height: 34px;
+  padding: 6px 10px;
 }
 
 .analytics-lower-grid {
