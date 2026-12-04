@@ -609,8 +609,13 @@ export function InventoryProvider({ children }) {
   const deleteItem = (itemId) => {
     const existing = items.find((item) => item.id === itemId);
     if (!existing) throw new Error("Inventory item was not found.");
-    setItems((previous) => previous.filter((item) => item.id !== itemId));
-    return existing;
+    if (existing.archived) throw new Error("This inventory item is already archived.");
+    if (purchaseOrders.some((order) => order.status !== "Received" && order.lineItems.some((line) => line.itemId === itemId))) {
+      throw new Error("Cannot archive items with pending purchase orders. Cancel or receive the orders first.");
+    }
+    const archivedItem = { ...existing, archived: true };
+    setItems((previous) => previous.map((item) => item.id === itemId ? archivedItem : item));
+    return archivedItem;
   };
 
   const restoreItem = (itemId) => {
