@@ -183,17 +183,7 @@ function _addPOHeader(doc, company, supplier, order, logoDataUrl, pageNumber = 1
   const pageWidth = doc.internal.pageSize.getWidth();
   let yPos = 10;
 
-  // Add company logo if available
-  if (logoDataUrl && logoDataUrl !== "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=") {
-    try {
-      doc.addImage(logoDataUrl, "PNG", 15, yPos, 40, 15);
-      yPos += 18;
-    } catch (error) {
-      console.warn("Could not add logo to PDF:", error);
-    }
-  }
-
-  // Company header info
+  // Company header info (LEFT side)
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
   doc.text(company.name || "Easy-Procure", 15, yPos);
@@ -214,55 +204,75 @@ function _addPOHeader(doc, company, supplier, order, logoDataUrl, pageNumber = 1
     yPos += 5;
   }
 
-  // PO Details (right side)
-  const rightX = 120;
-  doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
-  doc.text("PURCHASE ORDER", rightX, 15);
+  // Add company logo on RIGHT side
+  if (logoDataUrl && logoDataUrl !== "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=") {
+    try {
+      const logoWidth = 40;
+      const logoHeight = 15;
+      doc.addImage(logoDataUrl, "PNG", pageWidth - 15 - logoWidth, 10, logoWidth, logoHeight);
+    } catch (error) {
+      console.warn("Could not add logo to PDF:", error);
+    }
+  }
 
+  // PO Title (centered and green-styled)
+  yPos = 32;
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(76, 175, 80); // Green color
+  doc.text("Purchase Order", 15, yPos);
+  doc.setTextColor(0, 0, 0); // Reset to black
+
+  // PO Details (left side, below title)
+  yPos = 40;
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
-  const details = [
-    ["PO Number:", order.orderNumber || order.id],
-    ["Date:", order.date || new Date().toISOString().split("T")[0]],
-    ["Status:", order.status || "Pending"],
-  ];
+  
+  const poDetailsLeft = [];
+  poDetailsLeft.push(["SUPPLIER", supplier.name || "N/A"]);
+  poDetailsLeft.push(["Email", supplier.email || "N/A"]);
+  poDetailsLeft.push(["Phone", supplier.phone || "N/A"]);
+  poDetailsLeft.push(["Address", supplier.address || "N/A"]);
 
-  let detailY = 22;
-  details.forEach(([label, value]) => {
+  let leftY = yPos;
+  poDetailsLeft.forEach(([label, value]) => {
     doc.setFont("helvetica", "bold");
-    doc.text(label, rightX, detailY);
+    doc.setFontSize(8);
+    doc.text(label, 15, leftY);
     doc.setFont("helvetica", "normal");
-    doc.text(value, rightX + 35, detailY);
-    detailY += 6;
+    doc.text(String(value).substring(0, 50), 50, leftY);
+    leftY += 5;
   });
 
-  // Supplier Information section
-  yPos = 50;
-  doc.setFontSize(9);
+  // Ship To info (right side)
+  const shipToX = 120;
+  doc.setFontSize(8);
   doc.setFont("helvetica", "bold");
-  doc.text("SUPPLIER INFORMATION", 15, yPos);
-
+  doc.text("SHIP TO", shipToX, yPos);
   doc.setFont("helvetica", "normal");
-  yPos += 6;
+  doc.text(company.name || "Easy-Procure", shipToX, yPos + 5);
+  doc.text(company.address || "", shipToX, yPos + 10);
 
-  const supplierInfo = [
-    ["Name:", supplier.name || "N/A"],
-    ["Email:", supplier.email || "N/A"],
-    ["Phone:", supplier.phone || "N/A"],
-    ["Address:", supplier.address || "N/A"],
-    ["Payment Terms:", supplier.paymentTerms || "N/A"],
+  // PO Number and Date (right side, top right)
+  const detailsX = 160;
+  yPos = 10;
+  doc.setFontSize(9);
+  
+  const poHeaderDetails = [
+    ["P.O.", order.orderNumber || order.id],
+    ["DATE", order.date || new Date().toISOString().split("T")[0]],
   ];
 
-  supplierInfo.forEach(([label, value]) => {
+  poHeaderDetails.forEach(([label, value]) => {
     doc.setFont("helvetica", "bold");
-    doc.text(label, 15, yPos);
+    doc.setFontSize(8);
+    doc.text(label, detailsX, yPos);
     doc.setFont("helvetica", "normal");
-    doc.text(String(value).substring(0, 80), 50, yPos);
-    yPos += 5;
+    doc.text(String(value), detailsX + 25, yPos);
+    yPos += 6;
   });
 
-  // Add horizontal line
+  // Add horizontal line separator
   doc.setLineWidth(0.5);
   doc.line(15, HEADER_HEIGHT - 2, pageWidth - 15, HEADER_HEIGHT - 2);
 }
