@@ -78,22 +78,6 @@ const defaultPurchaseOrders = [
   },
 ];
 
-const previousDefaultItems = [
-  { id: "ITM-1", sku: "FOC-24C", name: "24-Core Fiber Optic Cable (1km)", category: "Fiber Optics", unitCost: 58500, stock: 4, reorderLevel: 5 },
-  { id: "ITM-2", sku: "BAT-12V", name: "12V 100Ah Deep Cycle Battery", category: "Power & Backup", unitCost: 23500, stock: 14, reorderLevel: 6 },
-  { id: "ITM-3", sku: "SWT-48G", name: "48-Port Gigabit Rack Switch", category: "Networking Hardware", unitCost: 42000, stock: 2, reorderLevel: 4 },
-];
-
-const previousDefaultPurchaseOrders = [{
-  id: "PO-1001",
-  orderNumber: "PO:001",
-  supplierId: "SUP-1",
-  quotationId: null,
-  date: "2026-11-14",
-  status: "Pending",
-  lineItems: [{ itemId: "ITM-1", quantity: 6, unitCost: 58500 }],
-}];
-
 const defaultPurchaseRequests = [
   {
     id: "PR-2001",
@@ -294,16 +278,6 @@ const addPurchaseOrderLineUnits = (orders, items) => orders.map((order) => ({
 const readInitialInventory = () => {
   const storedItems = readStoredList("inventory-managed-items", null);
   const storedPurchaseOrders = readStoredList("inventory-managed-purchase-orders", null);
-  const canUpgradeSeed = (!storedItems || JSON.stringify(storedItems) === JSON.stringify(previousDefaultItems))
-    && (!storedPurchaseOrders || JSON.stringify(storedPurchaseOrders) === JSON.stringify(previousDefaultPurchaseOrders));
-
-  if (canUpgradeSeed) {
-    const items = addItemUnits(defaultItems);
-    return {
-      items,
-      purchaseOrders: normalizePurchaseOrders(addPurchaseOrderLineUnits(defaultPurchaseOrders, items)),
-    };
-  }
 
   const items = addItemUnits(storedItems || defaultItems);
   return {
