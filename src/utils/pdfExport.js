@@ -33,7 +33,7 @@ export function generateStockInPdf(rows, summary = {}) {
 
   autoTable(doc, {
     startY: 112,
-    head: [["Date", "Item", "Quantity", "UOM", "Supplier", "Unit cost", "Total"]],
+    head: [["Date", "Item", "Qty", "UOM", "Supplier", "Unit cost", "Total"]],
     body: tableBody,
     theme: "grid",
     tableWidth: "auto",

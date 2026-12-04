@@ -1663,6 +1663,28 @@ export function InventoryProvider({ children }) {
     return updates.length;
   };
 
+  const duplicatePurchaseOrder = (purchaseOrderId) => {
+    const sourceOrder = purchaseOrders.find((order) => order.id === purchaseOrderId);
+    if (!sourceOrder) {
+      throw new Error("Purchase order not found.");
+    }
+
+    // Create new PO with incremented number
+    const currentNum = parseInt(sourceOrder.orderNumber?.split(":")[1] || sourceOrder.id.split("-")[1]) || 0;
+    const newOrder = {
+      id: createId("PO"),
+      orderNumber: `PO:${String(currentNum + 1).padStart(3, "0")}`,
+      supplierId: sourceOrder.supplierId,
+      quotationId: null,
+      date: new Date().toISOString().split("T")[0],
+      status: "Pending",
+      lineItems: sourceOrder.lineItems.map((line) => ({ ...line })),
+    };
+
+    setPurchaseOrders((previous) => [...previous, newOrder]);
+    return newOrder;
+  };
+
   const value = {
     currentRole,
     setCurrentRole,
@@ -1716,6 +1738,7 @@ export function InventoryProvider({ children }) {
     updatePurchaseOrder,
     deletePurchaseOrders,
     receivePurchaseOrder,
+    duplicatePurchaseOrder,
   };
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>;

@@ -36,7 +36,7 @@ function getExportRows(orders, suppliers, items, includeVat) {
         Date: order.date,
         SKU: item?.sku || "N/A",
         Item: item?.name || "Unknown item",
-        Quantity: Number(line.quantity),
+        Qty: Number(line.quantity),
         UOM: line.uom || item?.uom || "",
         "Unit Price (KSh)": Number(line.unitCost),
         "Line Total (KSh)": Number(line.quantity) * Number(line.unitCost),

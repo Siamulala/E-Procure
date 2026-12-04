@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import PrintHeader from "../components/PrintHeader";
 import PurchaseOrderBatchModal from "../components/PurchaseOrderBatchModal";
+import PurchaseOrderExportPanel from "../components/PurchaseOrderExportPanel";
 import RecordActions from "../components/RecordActions";
 import CableConfiguration from "../components/CableConfiguration";
 import CategoryManager from "../components/CategoryManager";
@@ -1537,6 +1538,7 @@ function PurchaseOrdersView() {
           </table>
         </section>
       </div>
+      <PurchaseOrderExportPanel />
       <PurchaseOrderBatchModal orders={ordersToPrint} onClose={() => setOrdersToPrint([])} />
     </>
   );
