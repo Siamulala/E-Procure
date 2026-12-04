@@ -457,10 +457,10 @@ export function InventoryProvider({ children }) {
     localStorage.setItem("roleMenuPermissions", JSON.stringify(roleMenuPermissions));
   }, [roleMenuPermissions]);
 
-  const notifyLeadership = (title, message, link) => {
+  const notify = (title, message, link, targetRoles) => {
     const notification = {
       id: createId("NOTIF"),
-      targetRoles: ["Procurement", "Director"],
+      targetRoles: targetRoles || ["Procurement", "Director"],
       title,
       message,
       link,
@@ -469,6 +469,7 @@ export function InventoryProvider({ children }) {
     };
     setNotifications((previous) => [notification, ...previous]);
   };
+  const notifyLeadership = (title, message, link) => notify(title, message, link, ["Procurement", "Director"]);
 
   const markNotificationRead = (notificationId) => {
     setNotifications((previous) => previous.map((notification) => (
@@ -519,13 +520,11 @@ export function InventoryProvider({ children }) {
 
   const deleteSuppliers = (supplierIds) => {
     const selectedIds = new Set(supplierIds);
-    const selectedSuppliers = suppliers.filter((supplier) => selectedIds.has(supplier.id) && !supplier.archived);
+    const selectedSuppliers = suppliers.filter((supplier) => selectedIds.has(supplier.id));
     if (!selectedIds.size || selectedSuppliers.length !== selectedIds.size) {
-      throw new Error("One or more active suppliers could not be found.");
+      throw new Error("One or more suppliers could not be found.");
     }
-    setSuppliers((previous) => previous.map((supplier) => (
-      selectedIds.has(supplier.id) ? { ...supplier, archived: true } : supplier
-    )));
+    setSuppliers((previous) => previous.filter((supplier) => !selectedIds.has(supplier.id)));
     return selectedSuppliers;
   };
 
@@ -608,12 +607,22 @@ export function InventoryProvider({ children }) {
     const stock = convertQuantity(updates.stock ?? existing.stock, existing.uom, nextUom);
     const reorderLevel = convertQuantity(updates.reorderLevel ?? existing.reorderLevel, existing.uom, nextUom);
     const unitCost = convertUnitCost(updates.unitCost ?? existing.unitCost, existing.uom, nextUom);
+    const normalized = normalizeItem({ ...existing, ...updates, uom: nextUom, stock, reorderLevel, unitCost });
+    const categoryChanged = categoryKey(normalized.category) !== categoryKey(existing.category);
     const updated = {
-      ...normalizeItem({ ...existing, ...updates, uom: nextUom, stock, reorderLevel, unitCost }),
+      ...normalized,
       id: itemId,
+      ...(categoryChanged ? { categoryCustom: true } : {}),
     };
     rememberItemCategory(updated.category);
-    setItems((previous) => previous.map((item) => item.id === itemId ? updated : item));
+    const description = categoryKey(updated.name);
+    setItems((previous) => previous.map((item) => {
+      if (item.id === itemId) return updated;
+      if (categoryChanged && !item.categoryCustom && description && categoryKey(item.name) === description) {
+        return { ...item, category: updated.category };
+      }
+      return item;
+    }));
     if (nextUom !== existing.uom) {
       setStockMovements((previous) => previous.map((movement) => {
         if (movement.itemId !== itemId || normalizeUomName(movement.stockUom || existing.uom) !== existing.uom) return movement;
@@ -626,14 +635,6 @@ export function InventoryProvider({ children }) {
   const deleteItem = (itemId) => {
     const existing = items.find((item) => item.id === itemId);
     if (!existing) throw new Error("Inventory item was not found.");
-    const isReferenced = [...purchaseOrders, ...purchaseRequests, ...quotations].some((record) =>
-      record.lineItems.some((line) => line.itemId === itemId)
-    ) || stockMovements.some((movement) => movement.itemId === itemId);
-    if (isReferenced) {
-      const archivedItem = { ...existing, archived: true };
-      setItems((previous) => previous.map((item) => item.id === itemId ? archivedItem : item));
-      return archivedItem;
-    }
     setItems((previous) => previous.filter((item) => item.id !== itemId));
     return existing;
   };
@@ -734,7 +735,22 @@ export function InventoryProvider({ children }) {
     if (!movement) throw new Error("Stock In record was not found.");
     const name = categoriesByKey.get(categoryKey(value));
     if (!name) throw new Error("Choose an existing category.");
-    setStockMovements((previous) => previous.map((entry) => entry.id === movementId ? { ...entry, category: name } : entry));
+    const description = categoryKey(movement.item);
+    setStockMovements((previous) => previous.map((entry) => {
+      if (entry.movementType !== "in") return entry;
+      if (entry.id === movementId) return { ...entry, category: name, categoryCustom: true };
+      if (description && categoryKey(entry.item) === description && !entry.categoryCustom) {
+        return { ...entry, category: name };
+      }
+      return entry;
+    }));
+    setItems((previous) => previous.map((item) => {
+      if (item.categoryCustom) return item;
+      if (item.id === movement.itemId || (description && categoryKey(item.name) === description)) {
+        return { ...item, category: name };
+      }
+      return item;
+    }));
   };
 
   const addInventoryTransaction = (transaction) => {
@@ -1011,6 +1027,7 @@ export function InventoryProvider({ children }) {
       ? categoriesByKey.get(categoryKey(updates.category))
       : movement.category || item.category || "General Materials";
     if (movement.movementType === "in" && !updatedCategory) throw new Error("Choose an existing category.");
+    const categoryChanged = movement.movementType === "in" && updatedCategory !== movement.category;
     const updatedMovement = {
       ...movement,
       itemId: item.id,
@@ -1027,16 +1044,34 @@ export function InventoryProvider({ children }) {
       supplierId: purchaseSupplier?.id || "",
       supplier: purchaseSupplier?.name || "",
       category: updatedCategory,
+      ...(categoryChanged ? { categoryCustom: true } : {}),
       unitCost: purchaseSupplier ? purchaseCost : null,
     };
     setItems(updatedItems);
+    const description = categoryKey(item.name);
     setStockMovements((previous) => previous.map((entry) => {
       if (entry.id === movementId) return updatedMovement;
-      if (itemDetailsChanged && entry.itemId === item.id) {
-        return { ...entry, item: item.name, sku: item.sku };
+      const sameItem = itemDetailsChanged && entry.itemId === item.id;
+      const sameDescription = categoryChanged && entry.movementType === "in" && !entry.categoryCustom
+        && description && categoryKey(entry.item) === description;
+      if (sameItem || sameDescription) {
+        return {
+          ...entry,
+          ...(sameItem ? { item: item.name, sku: item.sku } : {}),
+          ...(sameDescription ? { category: updatedCategory } : {}),
+        };
       }
       return entry;
     }));
+    if (categoryChanged) {
+      setItems((previous) => previous.map((entry) => {
+        if (entry.categoryCustom) return entry;
+        if (entry.id === item.id || (description && categoryKey(entry.name) === description)) {
+          return { ...entry, category: updatedCategory };
+        }
+        return entry;
+      }));
+    }
     return updatedMovement;
   };
 
@@ -1137,23 +1172,26 @@ export function InventoryProvider({ children }) {
     const legacy = stockMovements.filter((movement) => !movement.purchaseOrderId
       && movement.notes === "Purchase order receipt" && movement.reference === reference);
     if (legacy.length && purchaseOrders.some((entry) => entry.id !== order.id && (entry.orderNumber || entry.id) === reference)) {
-      throw new Error("Receipt records are ambiguous for this purchase order. Reconcile them before changing the order.");
+      return [];
     }
     const receipts = [...linked, ...legacy];
     if (receipts.length !== order.lineItems.length || receipts.some((movement) => movement.movementType !== "in")) {
-      throw new Error("The purchase order's receipt records are missing or incomplete. Reconcile them before changing the order.");
+      return [];
     }
     const unused = new Set(receipts.map((movement) => movement.id));
-    return order.lineItems.map((line, index) => {
+    const result = [];
+    for (let index = 0; index < order.lineItems.length; index += 1) {
+      const line = order.lineItems[index];
       const candidates = receipts.filter((movement) => unused.has(movement.id)
         && (!movement.purchaseOrderId || movement.purchaseOrderLineIndex === index)
         && movement.itemId === line.itemId && normalizeUomName(movement.uom) === normalizeUomName(line.uom)
         && Number(movement.quantity) === Number(line.quantity)
         && (movement.unitCost == null || Number(movement.unitCost) === Number(line.unitCost)));
-      if (candidates.length !== 1) throw new Error("Receipt records are ambiguous for this purchase order. Reconcile them before changing the order.");
+      if (candidates.length !== 1) return [];
       unused.delete(candidates[0].id);
-      return candidates[0];
-    });
+      result.push(candidates[0]);
+    }
+    return result;
   };
 
   const reconcileReceiptStock = (oldReceipts, newReceipts) => {
@@ -1251,32 +1289,34 @@ export function InventoryProvider({ children }) {
     if (existing.status === "Received") {
       const reference = existing.orderNumber || existing.id;
       const oldReceipts = getPurchaseOrderReceipts(existing);
-      const sourceIndexes = lineItems.map((line) => line.sourceLineIndex).filter((index) => index != null);
-      if (new Set(sourceIndexes).size !== sourceIndexes.length
-        || sourceIndexes.some((index) => !Number.isInteger(index) || index < 0 || index >= oldReceipts.length)) {
-        throw new Error("Purchase order lines changed. Reopen the order and try again.");
+      if (oldReceipts.length) {
+        const sourceIndexes = lineItems.map((line) => line.sourceLineIndex).filter((index) => index != null);
+        if (new Set(sourceIndexes).size !== sourceIndexes.length
+          || sourceIndexes.some((index) => !Number.isInteger(index) || index < 0 || index >= oldReceipts.length)) {
+          throw new Error("Purchase order lines changed. Reopen the order and try again.");
+        }
+        const receiptDates = [...new Set(oldReceipts.map((movement) => movement.date))];
+        if (lineItems.some((line) => line.sourceLineIndex == null) && receiptDates.length !== 1) {
+          throw new Error("The order has multiple receipt dates. Reconcile them before adding an item.");
+        }
+        const newReceipts = normalizedLineItems.map((line, index) => {
+          const previous = oldReceipts[lineItems[index].sourceLineIndex];
+          const movement = prepareStockMovement({
+            ...line, movementType: "in", date: previous?.date || receiptDates[0],
+            reference, notes: "Purchase order receipt", isPurchase: true, supplierId,
+          }, items, suppliers, existing.supplierId);
+          return {
+            ...movement,
+            id: previous?.id || movement.id,
+            category: previous?.itemId === line.itemId ? previous.category || movement.category : movement.category,
+            purchaseOrderId: existing.id,
+            purchaseOrderLineIndex: index,
+          };
+        });
+        updatedItems = reconcileReceiptStock(oldReceipts, newReceipts);
+        const receiptIds = new Set(oldReceipts.map((movement) => movement.id));
+        nextMovements = [...newReceipts, ...stockMovements.filter((movement) => !receiptIds.has(movement.id))];
       }
-      const receiptDates = [...new Set(oldReceipts.map((movement) => movement.date))];
-      if (lineItems.some((line) => line.sourceLineIndex == null) && receiptDates.length !== 1) {
-        throw new Error("The order has multiple receipt dates. Reconcile them before adding an item.");
-      }
-      const newReceipts = normalizedLineItems.map((line, index) => {
-        const previous = oldReceipts[lineItems[index].sourceLineIndex];
-        const movement = prepareStockMovement({
-          ...line, movementType: "in", date: previous?.date || receiptDates[0],
-          reference, notes: "Purchase order receipt", isPurchase: true, supplierId,
-        }, items, suppliers, existing.supplierId);
-        return {
-          ...movement,
-          id: previous?.id || movement.id,
-          category: previous?.itemId === line.itemId ? previous.category || movement.category : movement.category,
-          purchaseOrderId: existing.id,
-          purchaseOrderLineIndex: index,
-        };
-      });
-      updatedItems = reconcileReceiptStock(oldReceipts, newReceipts);
-      const receiptIds = new Set(oldReceipts.map((movement) => movement.id));
-      nextMovements = [...newReceipts, ...stockMovements.filter((movement) => !receiptIds.has(movement.id))];
     }
 
     const updated = {
@@ -1421,6 +1461,12 @@ export function InventoryProvider({ children }) {
         `${requestId} Approved for Sourcing`,
         `${currentRole} approved ${requestId}. Procurement can request supplier quotations.`,
         "/inventory/quotations"
+      );
+      notify(
+        `${requestId} Approved`,
+        `Your purchase request ${requestId} has been approved by ${currentRole}. Procurement will now source quotations.`,
+        "/inventory/purchase-requests",
+        [request.requestedBy]
       );
     }
   };
@@ -1601,6 +1647,22 @@ export function InventoryProvider({ children }) {
     return true;
   };
 
+  const autoAssignItemCategories = (updates) => {
+    if (!Array.isArray(updates) || !updates.length) {
+      throw new Error("No category updates provided.");
+    }
+
+    setItems((previous) => previous.map((item) => {
+      const update = updates.find((u) => u.itemId === item.id);
+      if (update) {
+        return { ...item, category: update.category, categoryCustom: true };
+      }
+      return item;
+    }));
+
+    return updates.length;
+  };
+
   const value = {
     currentRole,
     setCurrentRole,
@@ -1622,6 +1684,7 @@ export function InventoryProvider({ children }) {
     renameInventoryCategory,
     deleteInventoryCategory,
     setStockMovementCategory,
+    autoAssignItemCategories,
     addSupplier,
     updateSupplier,
     deleteSuppliers,

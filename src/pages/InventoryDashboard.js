@@ -8,6 +8,7 @@ import html2canvas from "html2canvas";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
 import { chartColor, getTheme } from "../utils/themes";
+import { addWatermarkToCanvas, addWatermarkToPdf } from "../utils/companyBrand";
 import "../styles/Pages.css";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -47,6 +48,20 @@ const getQuantityComparisonItem = (record, itemCategories) => {
   if (!isAdssCableRecord(record, itemCategories)) return undefined;
   const core = getAdssCoreCount(record, itemCategories);
   return ADSS_CORE_ITEMS.find((item) => item.core === core);
+};
+
+const CategoryTooltip = ({ active, payload, formatKsh, formatPercent }) => {
+  if (active && payload && payload[0]) {
+    const data = payload[0].payload;
+    return (
+      <div style={{ backgroundColor: "#f9fafb", padding: "10px", border: "1px solid #d1d5db", borderRadius: "4px" }}>
+        <p style={{ margin: "0 0 5px 0", fontWeight: 600 }}>{data.name}</p>
+        <p style={{ margin: "0 0 3px 0", fontSize: "0.9em", color: "#374151" }}>Amount: {formatKsh(data.total, true)}</p>
+        <p style={{ margin: 0, fontSize: "0.9em", color: "#374151" }}>Percentage: <strong>{formatPercent(data.percentage)}%</strong></p>
+      </div>
+    );
+  }
+  return null;
 };
 
 export default function InventoryDashboard({ theme = "white" }) {
@@ -111,6 +126,16 @@ export default function InventoryDashboard({ theme = "white" }) {
     const prefix = `${year}-${String(index + 1).padStart(2, "0")}-`;
     return { month: name, total: materialPurchases.filter((row) => row.date.startsWith(prefix)).reduce((sum, row) => sum + Number(row.total), 0) };
   }).filter((_, index) => !month || index + 1 === Number(month));
+  // Top 5 materials by total expenditure
+  const topMaterials = Array.from(purchases.reduce((acc, row) => {
+    const key = materialKey(row);
+    const name = materialOptions.get(key) || row.item || "Unspecified";
+    acc.set(key, (acc.get(key) || 0) + Number(row.total));
+    return acc;
+  }, new Map()).entries())
+    .map(([key, total]) => ({ key, name: materialOptions.get(key) || "Unknown", total }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5);
   const comparedItemRecords = stockMovements
     .filter((movement) => movement.movementType === "in"
       && movement.isPurchase
@@ -172,7 +197,13 @@ export default function InventoryDashboard({ theme = "white" }) {
   const supplierData = [...supplierTotals].map(([key, total]) => ({ key, name: supplierOptions.get(key), total })).sort((a, b) => b.total - a.total);
   const categoryTotals = new Map();
   purchases.forEach((row) => categoryTotals.set(row.category, (categoryTotals.get(row.category) || 0) + Number(row.total)));
-  const categoryData = [...categoryTotals].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+  const categoryData = [...categoryTotals]
+    .map(([name, total]) => ({
+      name,
+      total,
+      percentage: annualTotal > 0 ? (total / annualTotal) * 100 : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
 
   const itemTotals = COMPARED_ITEMS.map((item) => ({
     ...item,
@@ -189,8 +220,9 @@ export default function InventoryDashboard({ theme = "white" }) {
     if (!element) throw new Error("Dashboard is not available");
     return html2canvas(element, {
       backgroundColor: "#ffffff",
-      scale: 2,
+      scale: 1.5,
       useCORS: true,
+      logging: false,
       onclone: (clonedDoc) => {
         clonedDoc.querySelectorAll(".no-print").forEach((node) => {
           node.style.display = "none";
@@ -202,6 +234,7 @@ export default function InventoryDashboard({ theme = "white" }) {
   const copyDashboard = async () => {
     try {
       const canvas = await captureDashboard();
+      await addWatermarkToCanvas(canvas);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (blob && navigator.clipboard && typeof window.ClipboardItem === "function") {
         await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
@@ -224,7 +257,6 @@ export default function InventoryDashboard({ theme = "white" }) {
       if (!root) throw new Error("Dashboard is not available");
       const { jsPDF } = await import("jspdf");
 
-      // Large landscape page (bigger than A4) so each section is readable.
       const PAGE_W = 1120;
       const PAGE_H = 760;
       const MARGIN = 24;
@@ -242,14 +274,16 @@ export default function InventoryDashboard({ theme = "white" }) {
       for (const target of targets) {
         const canvas = await html2canvas(target, {
           backgroundColor: "#ffffff",
-          scale: 2,
+          scale: 1.5,
           useCORS: true,
+          logging: false,
           onclone: (clonedDoc) => {
             clonedDoc.querySelectorAll(".no-print").forEach((node) => {
               node.style.display = "none";
             });
           },
         });
+        await addWatermarkToCanvas(canvas);
         if (!first) pdf.addPage([PAGE_W, PAGE_H], "landscape");
         const availW = PAGE_W - MARGIN * 2;
         const availH = PAGE_H - MARGIN * 2;
@@ -259,6 +293,7 @@ export default function InventoryDashboard({ theme = "white" }) {
         pdf.addImage(canvas.toDataURL("image/png"), "PNG", (PAGE_W - width) / 2, (PAGE_H - height) / 2, width, height);
         first = false;
       }
+      await addWatermarkToPdf(pdf);
       pdf.save(`dashboard-${new Date().toISOString().slice(0, 10)}.pdf`);
     } catch (error) {
       alert(`Could not download the dashboard: ${error.message}`);
@@ -268,6 +303,7 @@ export default function InventoryDashboard({ theme = "white" }) {
   const shareDashboard = async () => {
     try {
       const canvas = await captureDashboard();
+      await addWatermarkToCanvas(canvas);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       const file = blob
         ? new File([blob], `dashboard-${new Date().toISOString().slice(0, 10)}.png`, { type: "image/png" })
@@ -470,31 +506,57 @@ export default function InventoryDashboard({ theme = "white" }) {
         <section className="page-card procurement-dashboard__chart">
           <h2 className="panel-title">Purchase expenditure by category</h2>
           {annualTotal > 0 ? <div id="dashboard-chart-category" className="analytics-chart" style={{ height: Math.max(280, categoryData.length * 35) }}><ResponsiveContainer width="100%" height="100%">
-            <PieChart><Pie data={categoryData} dataKey="total" nameKey="name" outerRadius="75%">{categoryData.map((row, index) => <Cell key={row.name} fill={chartColors[index % chartColors.length]} />)}</Pie><Tooltip formatter={(value) => formatKsh(value, true)} /><Legend /></PieChart>
+            <PieChart><Pie data={categoryData} dataKey="total" nameKey="name" outerRadius="75%">{categoryData.map((row, index) => <Cell key={row.name} fill={chartColors[index % chartColors.length]} />)}</Pie><Tooltip content={<CategoryTooltip formatKsh={formatKsh} formatPercent={formatPercent} />} /><Legend /></PieChart>
           </ResponsiveContainer></div> : <p className="panel-copy">No category purchase value in {period}.</p>}
           <div className="procurement-dashboard__insight">
             <strong>Category insight</strong>
             <p>{categoryData.length && annualTotal > 0
-              ? `${categoryData[0].name} was among the highest-value categories in ${period}, with ${formatKsh(categoryData[0].total, true)} (${formatPercent(categoryData[0].total / annualTotal * 100)}% of purchase value).`
+              ? `${categoryData[0].name} was the highest-value category in ${period}, with ${formatKsh(categoryData[0].total, true)} (${formatPercent(categoryData[0].percentage)}% of purchase value).`
               : `No category purchase value is available for ${period}.`}</p>
           </div>
-          {categoryData.length ? <details><summary>Category values</summary><table className="data-table"><thead><tr><th>Category</th><th>Total</th></tr></thead><tbody>{categoryData.map((row) => <tr key={row.name}><td>{row.name}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details> : null}
+          {categoryData.length ? <details><summary>Category values</summary><table className="data-table"><thead><tr><th>Category</th><th>Total</th><th>Percentage</th></tr></thead><tbody>{categoryData.map((row) => <tr key={row.name}><td>{row.name}</td><td>{formatKsh(row.total, true)}</td><td style={{ textAlign: "right", fontWeight: 500 }}>{formatPercent(row.percentage)}%</td></tr>)}</tbody></table></details> : null}
         </section>
         <section className="page-card procurement-dashboard__chart" aria-labelledby="material-purchase-title">
-          <h2 id="material-purchase-title" className="panel-title">Monthly material purchase</h2>
+          <h2 id="material-purchase-title" className="panel-title">Top 5 Materials Purchase</h2>
           <div className="no-print" style={{ marginBottom: "12px" }}>
             <label style={{ display: "inline-block", fontSize: "13px", fontWeight: "500", marginRight: "8px" }}>
-              <select className="input-field" value={selectedMaterial} onChange={(event) => setSelectedMaterial(event.target.value)} style={{ display: "inline-block", width: "auto", marginLeft: "4px" }}><option value="">All materials</option>{[...materialOptions].map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>
+              <select
+                value={selectedMaterial}
+                onChange={(event) => setSelectedMaterial(event.target.value)}
+                className="input-field"
+                style={{ width: "auto", minWidth: "220px" }}
+              >
+                <option value="">All materials</option>
+                {Array.from(materialOptions.entries()).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
             </label>
           </div>
-          {materialPurchases.length ? <div id="dashboard-chart-material" className="analytics-chart" role="img" aria-label={`Monthly material purchase expenditure ${materialMonthly.filter(d => d.total > 0).length > 1 ? 'line' : 'bar'} chart`}><ResponsiveContainer width="100%" height="100%">
-            {materialMonthly.filter(d => d.total > 0).length > 1 ? (
-              <LineChart data={materialMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Line type="monotone" dataKey="total" name="Expenditure" stroke={chartColors[0]} strokeWidth={3} /></LineChart>
-            ) : (
-              <BarChart data={materialMonthly}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="month" /><YAxis tickFormatter={chartTick} /><Tooltip formatter={(value) => formatKsh(value, true)} /><Bar dataKey="total" name="Expenditure" fill={chartColors[0]} /></BarChart>
-            )}
-          </ResponsiveContainer></div> : <p className="panel-copy">No material purchases in {period}.</p>}
-          <details><summary>Monthly material values</summary><table className="data-table" aria-label="Monthly material purchase values"><thead><tr><th>Month</th><th>Expenditure</th></tr></thead><tbody>{materialMonthly.map((row) => <tr key={row.month}><td>{row.month}</td><td>{formatKsh(row.total, true)}</td></tr>)}</tbody></table></details>
+          {topMaterials.length ? (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Material</th>
+                    <th>Expenditure</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topMaterials.map((row, index) => (
+                    <tr key={row.key}>
+                      <td>{index + 1}</td>
+                      <td>{row.name}</td>
+                      <td>{formatKsh(row.total, true)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="panel-copy">No material purchases in {period}.</p>
+          )}
         </section>
         </div>
       </div>

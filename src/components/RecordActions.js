@@ -170,13 +170,6 @@ export default function RecordActions({
         return 36;
       };
 
-      const drawWatermark = () => {
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(34);
-        pdf.setTextColor(230, 233, 238);
-        pdf.text(companyDetails.name, pageWidth / 2, pageHeight / 2, { align: "center", angle: 45 });
-      };
-
       const drawTableHeader = () => {
         pdf.setFillColor(30, 41, 59);
         pdf.rect(margin, y, tableWidth, headerHeight, "F");
@@ -197,12 +190,10 @@ export default function RecordActions({
 
       const startNextPage = () => {
         pdf.addPage();
-        drawWatermark();
         y = drawPageHeader(false);
         drawTableHeader();
       };
 
-      drawWatermark();
       y = drawPageHeader(true);
       drawTableHeader();
       const drawRow = (row, rowIndex, isSummary = false) => {

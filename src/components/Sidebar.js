@@ -113,6 +113,8 @@ export default function Sidebar({ user }) {
                 aria-expanded={inventoryOpen}
                 aria-controls="inventory-submenu"
                 onClick={() => {
+                  setSettingsOpen(false);
+                  setSystemAdminOpen(false);
                   if (inventoryOpen) {
                     setOpenGroups(Object.fromEntries(groups.map((group) => [group.name, false])));
                   }
@@ -140,7 +142,11 @@ export default function Sidebar({ user }) {
                     className={`nav-group-title ${visibleLinks.some((link) => location.pathname === link.to) ? "active" : ""}`}
                     aria-expanded={openGroups[group.name]}
                     aria-controls={menuId}
-                    onClick={() => setOpenGroups((current) => ({ ...current, [group.name]: !current[group.name] }))}
+                    onClick={() => setOpenGroups((current) => {
+                      const next = Object.fromEntries(Object.keys(current).map((name) => [name, false]));
+                      next[group.name] = !current[group.name];
+                      return next;
+                    })}
                   >
                     <span className="nav-icon" aria-hidden="true">{group.icon}</span>
                     <span>{group.name}</span>
@@ -173,7 +179,11 @@ export default function Sidebar({ user }) {
             })}
             {canRoleViewMenu(user?.role, "/settings", roleMenuPermissions) ? <li className="nav-group">
               <button type="button" className={`nav-group-title ${location.pathname.startsWith("/settings") ? "active" : ""}`}
-                aria-expanded={settingsOpen} aria-controls="settings-submenu" onClick={() => setSettingsOpen((open) => !open)}>
+                aria-expanded={settingsOpen} aria-controls="settings-submenu" onClick={() => {
+                  setInventoryOpen(false);
+                  setSystemAdminOpen(false);
+                  setSettingsOpen((open) => !open);
+                }}>
                 <span className="nav-icon" aria-hidden="true">⚙</span><span>Settings</span>
                 <span className="nav-group-arrow" aria-hidden="true">{settingsOpen ? "▲" : "▼"}</span>
               </button>
@@ -189,7 +199,11 @@ export default function Sidebar({ user }) {
             </li> : null}
             {user?.role === "System Admin" ? <li className="nav-group">
               <button type="button" className={`nav-group-title ${location.pathname.startsWith("/system-admin") ? "active" : ""}`}
-                aria-expanded={systemAdminOpen} aria-controls="system-admin-submenu" onClick={() => setSystemAdminOpen((open) => !open)}>
+                aria-expanded={systemAdminOpen} aria-controls="system-admin-submenu" onClick={() => {
+                  setInventoryOpen(false);
+                  setSettingsOpen(false);
+                  setSystemAdminOpen((open) => !open);
+                }}>
                 <span className="nav-icon" aria-hidden="true">👑</span><span>System Admin</span>
                 <span className="nav-group-arrow" aria-hidden="true">{systemAdminOpen ? "▲" : "▼"}</span>
               </button>

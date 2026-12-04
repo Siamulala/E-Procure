@@ -1,5 +1,6 @@
 import React from "react";
 import html2canvas from "html2canvas";
+import { addWatermarkToCanvas } from "../utils/companyBrand";
 import "../styles/ChartActions.css";
 
 export default function ChartActions({ chartId, chartTitle, user }) {
@@ -41,7 +42,8 @@ export default function ChartActions({ chartId, chartTitle, user }) {
     if (!element) return;
 
     try {
-      const canvas = await html2canvas(element, { backgroundColor: "#fff" });
+      const canvas = await html2canvas(element, { backgroundColor: "#fff", scale: 1.5, logging: false });
+      await addWatermarkToCanvas(canvas);
       const link = document.createElement("a");
       link.href = canvas.toDataURL("image/png");
       link.download = `${chartTitle.replace(/\s+/g, "-").toLowerCase()}.png`;

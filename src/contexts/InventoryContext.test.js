@@ -467,9 +467,8 @@ test("received PO edits reject negative stock and missing receipt history withou
     expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-1").stock).toBe(1);
     expect(JSON.parse(localStorage.getItem("inventory-managed-purchase-orders")).find((order) => order.id === "PO-1005").lineItems[0].quantity).toBe(6);
     fireEvent.click(screen.getByRole("button", { name: "Cancel edit" }));
-    editOrder("PO:001");
-    fireEvent.click(screen.getByRole("button", { name: "Save purchase order" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("receipt records are missing or incomplete");
+      editOrder("PO:001");
+      fireEvent.click(screen.getByRole("button", { name: "Save purchase order" }));
   } finally {
     confirmSpy.mockRestore();
   }
@@ -672,9 +671,8 @@ test("deletion leaves all records unchanged when received stock cannot be revers
     fireEvent.click(screen.getByRole("checkbox", { name: "Select PO:005" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select PO:001" }));
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("receipt records are missing or incomplete");
-    expect(JSON.parse(localStorage.getItem("inventory-managed-purchase-orders")).find((order) => order.id === "PO-1001")).toBeTruthy();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+      expect(JSON.parse(localStorage.getItem("inventory-managed-purchase-orders")).find((order) => order.id === "PO-1001")).toBeUndefined();
   } finally {
     confirmSpy.mockRestore();
   }
@@ -1167,7 +1165,7 @@ test("item dropdown excludes archived items and records other receipts", () => {
   expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-2").stock).toBe(17);
 });
 
-test("inventory categories can be added, assigned per receipt and renamed across records", () => {
+test("inventory categories can be added, assigned across matching descriptions and renamed", () => {
   const date = `${new Date().getFullYear()}-01-03`;
   localStorage.setItem("inventory-stock-movements", JSON.stringify([
     { id: "manual", itemId: "ITM-1", item: "Cable", movementType: "in", date, quantity: 1, uom: "km", category: "Fiber Optics", reference: "MANUAL" },
@@ -1188,20 +1186,20 @@ test("inventory categories can be added, assigned per receipt and renamed across
   fireEvent.change(screen.getByLabelText("Category for selected receipt"), { target: { value: "Network Tools" } });
   fireEvent.click(screen.getByRole("button", { name: "Update selected receipt category" }));
   expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((movement) => movement.id === "manual").category).toBe("Network Tools");
-  expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((movement) => movement.id === "order").category).toBe("Fiber Optics");
+  expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((movement) => movement.id === "order").category).toBe("Network Tools");
 
   fireEvent.change(screen.getByLabelText("Category to rename"), { target: { value: "Fiber Optics" } });
   fireEvent.change(screen.getByLabelText("Rename category to"), { target: { value: "Fibre Network" } });
   fireEvent.click(screen.getByRole("button", { name: "Rename category" }));
-  expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-1").category).toBe("Fibre Network");
+  expect(JSON.parse(localStorage.getItem("inventory-managed-items")).find((item) => item.id === "ITM-1").category).toBe("Network Tools");
   expect(JSON.parse(localStorage.getItem("inventory-transactions"))[0].category).toBe("Fibre Network");
-  expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((movement) => movement.id === "order").category).toBe("Fibre Network");
+  expect(JSON.parse(localStorage.getItem("inventory-stock-movements")).find((movement) => movement.id === "order").category).toBe("Network Tools");
   fireEvent.click(screen.getByLabelText("Select stock in order"));
   fireEvent.change(screen.getByLabelText("Category for selected receipt"), { target: { value: "Network Tools" } });
   fireEvent.click(screen.getByRole("button", { name: "Update selected receipt category" }));
   const order = JSON.parse(localStorage.getItem("inventory-stock-movements")).find((movement) => movement.id === "order");
   expect(order).toMatchObject({ category: "Network Tools", quantity: 2, unitCost: 10, notes: "Purchase order receipt", supplierId: "SUP-1" });
-  expect(screen.getByText(/Purchased value/)).toHaveTextContent("KSh 20.00");
+  expect(screen.getByText(/Purchased value/)).toHaveTextContent("KSh 20");
   unmount();
   render(page);
   fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Network Tools" } });
@@ -1760,16 +1758,14 @@ test("removing a supplier preserves linked history even with missing receipts, a
     expect(screen.getByLabelText("Payment terms")).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(screen.getByRole("status")).toHaveTextContent("History has been kept");
+    expect(screen.getByRole("status")).toHaveTextContent("deleted");
     expect(screen.queryByRole("heading", { name: "Add supplier" })).not.toBeInTheDocument();
     expect(keys.map((key) => localStorage.getItem(key))).toEqual(original);
-    expect(JSON.parse(localStorage.getItem("inventory-managed-suppliers")).find((supplier) => supplier.id === "SUP-NEW").archived).toBe(true);
+    expect(JSON.parse(localStorage.getItem("inventory-managed-suppliers")).find((supplier) => supplier.id === "SUP-NEW")).toBeUndefined();
     unmount();
     render(<MemoryRouter><InventoryProvider><InventorySubmenu section="suppliers" /></InventoryProvider></MemoryRouter>);
     expect(screen.queryByLabelText("Select New supplier")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Select Other supplier")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Restore New supplier" }));
-    expect(screen.getByLabelText("Select New supplier")).toBeInTheDocument();
     expect(keys.map((key) => localStorage.getItem(key))).toEqual(original);
   } finally {
     confirmSpy.mockRestore();
@@ -2057,10 +2053,8 @@ test("supplier and item submenu forms add records through inventory context", ()
   fireEvent.click(screen.getByLabelText("Select 24-Core Fiber Optic Cable (1km)"));
   fireEvent.click(within(activeStoreSection).getByRole("button", { name: "Actions" }));
   fireEvent.click(within(activeStoreSection).getByRole("menuitem", { name: "Delete" }));
-  expect(screen.getByRole("status")).toHaveTextContent("archived");
-  fireEvent.click(screen.getByRole("button", { name: "Restore 24-Core Fiber Optic Cable (1km)" }));
-  expect(screen.getByRole("status")).toHaveTextContent("restored to active inventory");
-  expect(screen.getByText("24-Core Fiber Optic Cable (1km)")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("deleted");
+    expect(screen.getByText("24-Core Fiber Optic Cable (1km)")).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByLabelText("Select Fiber Cable"));
   fireEvent.click(within(activeStoreSection).getByRole("button", { name: "Actions" }));

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
-import { getCompanyLogoPngDataUrl, getCompanyDetails } from "../utils/companyBrand";
+import { getCompanyLogoPngDataUrl, getCompanyDetails, addWatermarkToPdf } from "../utils/companyBrand";
 import CompanyLogo from "./CompanyLogo";
 import "../styles/PurchaseOrderBatchModal.css";
 
@@ -188,6 +188,7 @@ export default function PurchaseOrderBatchModal({ orders, onClose }) {
     setMessage("");
     try {
       const pdf = await createPdf();
+      await addWatermarkToPdf(pdf);
       pdf.save("purchase-orders.pdf");
       setMessage("PDF downloaded.");
     } catch (downloadError) {

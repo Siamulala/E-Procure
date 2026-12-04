@@ -136,3 +136,46 @@ export function setCompanyLogo(logoDataUri) {
   }
 }
 
+export function getCompanyName() {
+  const details = getCompanyDetails();
+  return details.name || "Easy-Procure";
+}
+
+export async function addWatermarkToCanvas(canvas, companyName = getCompanyName()) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  
+  const width = canvas.width;
+  const height = canvas.height;
+  
+  context.save();
+  context.globalAlpha = 0.08;
+  context.fillStyle = "#0f172a";
+  context.font = `bold ${Math.max(24, Math.min(width, height) / 12)}px Arial, sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.translate(width / 2, height / 2);
+  context.rotate(-Math.PI / 6);
+  context.fillText(companyName, 0, 0);
+  context.restore();
+}
+
+export async function addWatermarkToPdf(pdf, companyName = getCompanyName()) {
+  const pageCount = pdf.getNumberOfPages();
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(Math.max(36, Math.min(pageWidth, pageHeight) / 10));
+  pdf.setTextColor(15, 23, 42, 0.08);
+  
+  for (let i = 1; i <= pageCount; i++) {
+    pdf.setPage(i);
+    pdf.text(companyName, pageWidth / 2, pageHeight / 2, {
+      angle: -30,
+      align: "center",
+      baseline: "middle",
+    });
+  }
+}
+

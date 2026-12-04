@@ -175,65 +175,77 @@ export default function Dashboard({ user, suppliers = [], orders = [], inventory
         ))}
       </div>
 
-      <div className="page-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
-        <div className="page-card">
+      <div className="page-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "24px" }}>
+        <div className="page-card" style={{ minHeight: 360 }}>
           <div className="panel-heading">
             <h3 className="panel-title">Monthly spend</h3>
             <span className="soft-pill">Live trend</span>
           </div>
-          <Line data={inventoryTrendData} options={{ responsive: true, plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true } } }} />
+          <div style={{ height: 280 }}>
+            <Line data={inventoryTrendData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true } } }} />
+          </div>
         </div>
-        <div className="page-card">
+        <div className="page-card" style={{ minHeight: 360 }}>
           <div className="panel-heading">
             <h3 className="panel-title">Category spend</h3>
             <span className="soft-pill">By category</span>
           </div>
-          <Pie data={categorySpendData} options={{ responsive: true, plugins: { legend: { position: "bottom" } } }} />
+          <div style={{ height: 280 }}>
+            <Pie data={categorySpendData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }} />
+          </div>
         </div>
-        <div className="page-card">
+        <div className="page-card" style={{ minHeight: 360 }}>
           <div className="panel-heading">
             <h3 className="panel-title">Supplier spend</h3>
             <span className="soft-pill">Performance</span>
           </div>
-          <Bar data={supplierSpendData} options={{ responsive: true }} />
+          <div style={{ height: 280 }}>
+            <Bar data={supplierSpendData} options={{ responsive: true, maintainAspectRatio: false }} />
+          </div>
         </div>
-        <div className="page-card">
+        <div className="page-card" style={{ minHeight: 360 }}>
           <div className="panel-heading">
             <h3 className="panel-title">Stock status</h3>
             <span className="soft-pill">Inventory health</span>
           </div>
-          <Pie data={{
-            labels: ["In Stock", "Low Stock", "Out of Stock"],
-            datasets: [{
-              data: [
-                (inventory || []).filter((item) => Number(item.quantity) > 5).length,
-                (inventory || []).filter((item) => Number(item.quantity) > 0 && Number(item.quantity) <= 5).length,
-                (inventory || []).filter((item) => Number(item.quantity) === 0).length,
-              ],
-              backgroundColor: ["#22c55e", "#f59e0b", "#ef4444"]
-            }]
-          }} options={{ responsive: true, plugins: { legend: { position: "bottom" } } }} />
+          <div style={{ height: 280 }}>
+            <Pie data={{
+              labels: ["In Stock", "Low Stock", "Out of Stock"],
+              datasets: [{
+                data: [
+                  (inventory || []).filter((item) => Number(item.quantity) > 5).length,
+                  (inventory || []).filter((item) => Number(item.quantity) > 0 && Number(item.quantity) <= 5).length,
+                  (inventory || []).filter((item) => Number(item.quantity) === 0).length,
+                ],
+                backgroundColor: ["#22c55e", "#f59e0b", "#ef4444"]
+              }]
+            }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }} />
+          </div>
         </div>
       </div>
 
-      <div className="page-card">
+      <div className="page-card" style={{ minHeight: 360 }}>
         <div className="panel-heading">
           <h3 className="panel-title">Supplier scorecard</h3>
           <select id="supplier-select" value={selectedSupplier} onChange={(event) => setSelectedSupplier(event.target.value)} className="input-field" style={{ maxWidth: 200 }}>
             {suppliers.map((supplier) => <option key={supplier.name} value={supplier.name}>{supplier.name}</option>)}
           </select>
         </div>
-        <Bar data={supplierScoreData} options={{ responsive: true, scales: { r: { suggestedMin: 0, suggestedMax: 100 } } }} />
+        <div style={{ height: 280 }}>
+          <Bar data={supplierScoreData} options={{ responsive: true, maintainAspectRatio: false, scales: { r: { suggestedMin: 0, suggestedMax: 100 } } }} />
+        </div>
       </div>
 
-      <div className="page-card">
+      <div className="page-card" style={{ minHeight: 360 }}>
         <div className="panel-heading">
           <h3 className="panel-title">Category scorecard</h3>
           <select id="category-select" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="input-field" style={{ maxWidth: 200 }}>
             {categories.map((category) => <option key={category} value={category}>{category}</option>)}
           </select>
         </div>
-        <Line data={categoryScoreData} options={{ responsive: true, scales: { y: { suggestedMin: 0, suggestedMax: 100 } } }} />
+        <div style={{ height: 280 }}>
+          <Line data={categoryScoreData} options={{ responsive: true, maintainAspectRatio: false, scales: { y: { suggestedMin: 0, suggestedMax: 100 } } }} />
+        </div>
       </div>
 
       <div className="page-card">

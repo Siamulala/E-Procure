@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import html2canvas from "html2canvas";
+import { addWatermarkToCanvas } from "../utils/companyBrand";
 
 export default function ChartToolbar({ targetId, title = "chart" }) {
   const [busy, setBusy] = useState(false);
@@ -19,7 +20,9 @@ export default function ChartToolbar({ targetId, title = "chart" }) {
   const renderCanvas = async () => {
     const element = getTarget();
     if (!element) throw new Error("Chart is not available");
-    return html2canvas(element, { backgroundColor: "#ffffff", scale: 2, useCORS: true });
+    const canvas = await html2canvas(element, { backgroundColor: "#ffffff", scale: 1.5, useCORS: true, logging: false });
+    await addWatermarkToCanvas(canvas);
+    return canvas;
   };
 
   const safeName = `${title}`.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "chart";

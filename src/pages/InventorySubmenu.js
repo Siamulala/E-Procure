@@ -5,6 +5,7 @@ import PurchaseOrderBatchModal from "../components/PurchaseOrderBatchModal";
 import RecordActions from "../components/RecordActions";
 import CableConfiguration from "../components/CableConfiguration";
 import CategoryManager from "../components/CategoryManager";
+import CategoryAutoAssign from "../components/CategoryAutoAssign";
 import { convertItemQuantity, formatStockBalances, useInventory } from "../contexts/InventoryContext";
 import { formatKsh } from "../utils/currency";
 import { canRoleViewMenu } from "../utils/menuAccess";
@@ -14,6 +15,7 @@ import {
 } from "../utils/inventoryTransactions";
 import { deleteReceiptFile, getReceiptFile, saveReceiptFile } from "../utils/receiptStorage";
 import { createStockMovementSearch } from "../utils/stockMovementSearch";
+import { deleteItemsBySkuWithContext } from "../utils/bulkItemDelete";
 import "../styles/Pages.css";
 
 const sectionDetails = {
@@ -45,15 +47,14 @@ function Feedback({ error, message }) {
 }
 
 function SuppliersView() {
-  const { suppliers, stockMovements, addSupplier, updateSupplier, deleteSuppliers, restoreSupplier } = useInventory();
+  const { suppliers, stockMovements, addSupplier, updateSupplier, deleteSuppliers } = useInventory();
   const emptyForm = { name: "", email: "", phone: "", address: "", leadTimeDays: "5", paymentTerms: "Net 30" };
   const [form, setForm] = useState(emptyForm);
   const [supplierFormOpen, setSupplierFormOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const activeSuppliers = suppliers.filter((supplier) => !supplier.archived);
-  const archivedSuppliers = suppliers.filter((supplier) => supplier.archived);
+  const activeSuppliers = suppliers;
   const selectedSuppliers = activeSuppliers.filter((supplier) => selectedIds.includes(supplier.id));
   const supplierSpend = stockMovements.reduce((totals, movement) => {
     if (movement.movementType !== "in" || !movement.isPurchase) return totals;
@@ -105,27 +106,16 @@ function SuppliersView() {
   };
 
   const removeSelected = (records) => {
-    if (!window.confirm(`Remove ${records.length} selected supplier(s) from the active list? Purchase orders, invoices, payments and stock history will be kept.`)) return;
+    if (!window.confirm(`Delete ${records.length} selected supplier(s)? Purchase orders, invoices, payments and stock history will be kept.`)) return;
     setError("");
     setMessage("");
     try {
       deleteSuppliers(records.map((supplier) => supplier.id));
       if (records.some((supplier) => supplier.id === form.id)) closeSupplierForm();
       setSelectedIds([]);
-      setMessage("Selected suppliers removed from the active list. History has been kept.");
+      setMessage("Selected suppliers deleted.");
     } catch (deleteError) {
       setError(deleteError.message);
-    }
-  };
-
-  const restore = (supplier) => {
-    setError("");
-    setMessage("");
-    try {
-      restoreSupplier(supplier.id);
-      setMessage(`${supplier.name} restored to the active list.`);
-    } catch (restoreError) {
-      setError(restoreError.message);
     }
   };
 
@@ -215,22 +205,11 @@ function SuppliersView() {
             ))}
             {!activeSuppliers.length ? <tr><td colSpan="8">No suppliers found.</td></tr> : null}
           </tbody>
-        </table>
-      </section>
-      {archivedSuppliers.length ? <section className="page-card" style={{ overflowX: "auto" }}>
-        <h2 className="panel-title">Removed suppliers</h2>
-        <p className="panel-copy">Removed suppliers are unavailable for new transactions; their history is retained.</p>
-        <table className="data-table">
-          <thead><tr><th>Supplier</th><th>Email</th><th>Phone number</th><th>Address</th><th className="no-print">Actions</th></tr></thead>
-          <tbody>{archivedSuppliers.map((supplier) => (
-            <tr key={supplier.id}><td>{supplier.name}</td><td>{supplier.email || "—"}</td><td>{supplier.phone || "—"}</td><td>{supplier.address || "—"}</td>
-              <td className="no-print"><button className="secondary-btn" type="button" onClick={() => restore(supplier)} aria-label={`Restore ${supplier.name}`}>Restore</button></td></tr>
-          ))}</tbody>
-        </table>
-      </section> : null}
-    </>
-  );
-}
+         </table>
+       </section>
+     </>
+   );
+ }
 
 function ItemsView() {
   const {
@@ -244,6 +223,7 @@ function ItemsView() {
     purchaseTransactions,
     addInventoryTransaction,
     importInventoryTransactions,
+    autoAssignItemCategories,
   } = useInventory();
   const activeItems = items.filter((item) => !item.archived);
   const archivedItems = items.filter((item) => item.archived);
@@ -317,14 +297,12 @@ function ItemsView() {
   };
 
   const removeItems = (selectedRecords) => {
-    if (!window.confirm(`Remove ${selectedRecords.length} selected item(s) from active inventory? Referenced items will be archived to preserve procurement history.`)) return;
+    if (!window.confirm(`Delete ${selectedRecords.length} selected item(s)?`)) return;
     setError("");
     setMessage("");
     try {
       const removedItems = selectedRecords.map((item) => deleteItem(item.id));
-      setMessage(removedItems.some((item) => item.archived)
-        ? "Referenced items archived. Historical procurement records are preserved."
-        : "Selected items deleted.");
+      setMessage("Selected items deleted.");
       setSelectedItemIds([]);
       setEditingItemId(null);
       setForm(emptyForm);
@@ -341,6 +319,26 @@ function ItemsView() {
       setMessage(`${item.name} restored to active inventory.`);
     } catch (restoreError) {
       setError(restoreError.message);
+    }
+  };
+
+  const deleteItemsBySkuList = (skus) => {
+    if (!skus.length) return;
+    setError("");
+    setMessage("");
+    try {
+      const result = deleteItemsBySkuWithContext(deleteItem, items, skus);
+      if (result.deleted.length > 0) {
+        setMessage(`Successfully deleted ${result.deleted.length} item(s): ${result.deleted.map(i => i.sku).join(", ")}`);
+        setSelectedItemIds([]);
+        setEditingItemId(null);
+        setForm(emptyForm);
+      }
+      if (result.errors.length > 0) {
+        setError(`${result.errorCount} item(s) could not be deleted`);
+      }
+    } catch (deleteError) {
+      setError(deleteError.message);
     }
   };
 
@@ -514,6 +512,62 @@ function ItemsView() {
           if (form.category.trim().toLowerCase() === oldName.toLowerCase()) setForm((current) => ({ ...current, category: name }));
           if (transactionForm.category.trim().toLowerCase() === oldName.toLowerCase()) setTransactionForm((current) => ({ ...current, category: name }));
         }} />
+      </section>
+
+      <section className="page-card no-print">
+        <h2 className="panel-title">Auto-assign categories</h2>
+        <CategoryAutoAssign
+          items={activeItems}
+          onApplySuggestions={(updates) => {
+            setError("");
+            setMessage("");
+            try {
+              const count = autoAssignItemCategories(updates);
+              setMessage(`${count} item category assignment(s) updated.`);
+            } catch (assignError) {
+              setError(assignError.message);
+            }
+          }}
+        />
+      </section>
+
+      <section className="page-card no-print">
+        <h2 className="panel-title">Quick delete items by SKU</h2>
+        <p className="panel-copy">Enter SKU codes separated by commas to quickly delete multiple items. This will permanently remove the items from your inventory.</p>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "12px", alignItems: "flex-end" }}>
+          <label>
+            SKU codes (comma-separated)
+            <input
+              id="bulk-delete-skus"
+              className="input-field"
+              placeholder="FOC-24C, BAT-12V, SWT-48G, ONT-DUAL, SPL-1X16"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const skus = e.target.value.split(",").map(s => s.trim()).filter(Boolean);
+                  if (skus.length && window.confirm(`Delete ${skus.length} item(s)? This action cannot be undone.`)) {
+                    deleteItemsBySkuList(skus);
+                    e.target.value = "";
+                  }
+                }
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => {
+              const input = document.getElementById("bulk-delete-skus");
+              const skus = input.value.split(",").map(s => s.trim()).filter(Boolean);
+              if (skus.length && window.confirm(`Delete ${skus.length} item(s)? This action cannot be undone.`)) {
+                deleteItemsBySkuList(skus);
+                input.value = "";
+              }
+            }}
+          >
+            Delete items
+          </button>
+        </div>
+        <Feedback error={error} message={message} />
       </section>
 
       <section className="page-card no-print">

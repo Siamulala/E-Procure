@@ -36,14 +36,6 @@ export default function Reporting() {
 
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const supplierById = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier])), [suppliers]);
-  const activeItems = items.filter((item) => !item.archived);
-  const inventoryValue = items.reduce(
-    (sum, item) => sum + numberOrZero(item.stock) * numberOrZero(item.unitCost),
-    0
-  );
-  const lowStockCount = activeItems.filter(
-    (item) => numberOrZero(item.stock) <= numberOrZero(item.reorderLevel)
-  ).length;
   const committedSpend = purchaseOrders
     .filter((order) => order.status !== "Cancelled")
     .reduce((sum, order) => sum + getLineTotal(order.lineItems, "unitCost"), 0);
@@ -100,11 +92,6 @@ export default function Reporting() {
               <p className="stat-title">Purchase Orders</p>
               <strong className="stat-value">{purchaseOrders.length}</strong>
               <p className="panel-copy">{purchaseOrderStatuses.Pending || 0} pending receipt</p>
-            </section>
-            <section className="page-card">
-              <p className="stat-title">Inventory Value</p>
-              <strong className="stat-value">{formatKsh(inventoryValue)}</strong>
-              <p className="panel-copy">{lowStockCount} active items at or below their main-unit reorder level. Separate unit balances are not valued.</p>
             </section>
           </div>
 

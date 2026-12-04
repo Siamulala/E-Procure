@@ -132,6 +132,7 @@
 
 .page-grid--cards {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
 }
 
 .stat-card {
@@ -483,9 +484,9 @@ td.inventory-stock__date {
 
   .inventory-stock__table .data-table .inventory-stock__quantity,
   .inventory-stock__table .data-table .inventory-stock__uom {
-    white-space: nowrap !important;
-    overflow-wrap: normal !important;
-    word-break: normal !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
   }
 
   .inventory-stock__table .data-table .inventory-stock__number {
@@ -552,6 +553,47 @@ td.inventory-stock__date {
   .data-table th {
     background: var(--theme-soft, #f8fafc);
   }
+}
+
+/* Inventory valuation table - tighter spacing, text wrapping for names */
+.inventory-valuation .data-table {
+  min-width: 600px;
+}
+.inventory-valuation .data-table th,
+.inventory-valuation .data-table td {
+  padding: 8px 10px;
+}
+.inventory-valuation .data-table td:nth-child(2),
+.inventory-valuation .data-table th:nth-child(2) {
+  white-space: normal;
+  word-break: break-word;
+  max-width: 200px;
+}
+.inventory-valuation .data-table td:nth-child(3),
+.inventory-valuation .data-table th:nth-child(3) {
+  white-space: normal;
+  word-break: break-word;
+  max-width: 140px;
+}
+.inventory-valuation .data-table td:nth-child(4),
+.inventory-valuation .data-table th:nth-child(4) {
+  width: 90px;
+}
+.inventory-valuation .data-table td:nth-child(5),
+.inventory-valuation .data-table th:nth-child(5) {
+  width: 110px;
+}
+.inventory-valuation .data-table td:nth-child(6),
+.inventory-valuation .data-table th:nth-child(6) {
+  width: 100px;
+}
+.inventory-valuation .data-table td:nth-child(7),
+.inventory-valuation .data-table th:nth-child(7) {
+  width: 100px;
+}
+.inventory-valuation .data-table td:nth-child(8),
+.inventory-valuation .data-table th:nth-child(8) {
+  width: 80px;
 }
 
 .primary-btn {

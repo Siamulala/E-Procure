@@ -25,7 +25,6 @@ export default function PrintHeader({ title, subtitle }) {
           <p className="print-header-date">Printed on: {new Date().toLocaleString()}</p>
         </div>
       </header>
-      <div className="print-watermark" aria-hidden="true">{company.name}</div>
     </>
   );
 }
