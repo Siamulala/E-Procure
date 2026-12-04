@@ -1,9 +1,9 @@
 # E-Procure Documentation Index
 
-**Last Updated**: December 4, 2026  
-**Total Documents**: 11  
-**Total Size**: 150+ KB  
-**Status**: ✅ Complete
+**Last Updated**: 2024  
+**Total Documents**: 15+  
+**Total Size**: 250+ KB  
+**Status**: ✅ Complete with Monorepo Documentation
 
 ---
 
@@ -31,22 +31,120 @@ Start here for testing procedures:
 
 #### 👨‍💻 **Developers / Architects**
 Start here for technical details:
-1. **CATEGORY_AUTO_ASSIGN_ARCHITECTURE.md** - Technical design
-2. **EXPENDITURE_PERCENTAGE_UPDATE.md** - Implementation details
-3. **BUG_REPORT_AND_FIXES.md** (8 KB) - Technical analysis
-4. **COMPLETE_FEATURE_GUIDE.md** (24 KB) → Architecture section
+1. **DEVELOPMENT_SETUP.md** (13 KB) - Complete local setup guide
+2. **MONOREPO_STRUCTURE.md** (11 KB) - Project organization and architecture
+3. **frontend/README.md** (9 KB) - React frontend guide
+4. **backend/README.md** (12 KB) - Express backend guide
+5. **CATEGORY_AUTO_ASSIGN_ARCHITECTURE.md** - Technical design
+6. **EXPENDITURE_PERCENTAGE_UPDATE.md** - Implementation details
+7. **COMPLETE_FEATURE_GUIDE.md** (24 KB) → Architecture section
 
 #### 🚀 **DevOps / System Admins**
 Start here for deployment:
-1. **SESSION_SUMMARY.md** (14 KB) → Deployment Checklist
-2. **BUG_REPORT_AND_FIXES.md** (8 KB) - Known issues
-3. **NEW_FEATURES_README.md** (11 KB) - Setup guide
+1. **DEVELOPMENT_SETUP.md** (13 KB) → Deployment section
+2. **MONOREPO_STRUCTURE.md** (11 KB) → Deployment section
+3. **backend/README.md** (12 KB) → Deployment section
+4. **SESSION_SUMMARY.md** (14 KB) → Deployment Checklist
+5. **BUG_REPORT_AND_FIXES.md** (8 KB) - Known issues
 
 ---
 
 ## 📚 All Documents
 
-### Level 1: Entry Documents (Start Here)
+### Level 0: Project Setup & Structure (NEW!)
+
+#### 1. **MONOREPO_STRUCTURE.md** (11 KB) ⭐ START HERE
+- **Purpose**: Complete project organization guide
+- **Audience**: Everyone (architects, developers, DevOps)
+- **Length**: ~30 minute read
+- **Contains**:
+  - Directory structure overview
+  - Frontend and backend organization
+  - Development workflow
+  - Git branching strategy
+  - Deployment options
+  - Recent enhancements
+  - Migration notes
+  - Troubleshooting
+
+**When to Read**:
+- Understanding overall project structure
+- Setting up development environment
+- Planning deployment
+- Onboarding new team members
+
+---
+
+#### 2. **DEVELOPMENT_SETUP.md** (13 KB) ⭐ START HERE
+- **Purpose**: Complete local development setup
+- **Audience**: Developers, DevOps, new team members
+- **Length**: ~45 minute setup + read
+- **Contains**:
+  - System requirements
+  - Step-by-step installation
+  - Database setup (local/Atlas)
+  - Environment configuration
+  - Running the application (3 methods)
+  - Verification procedures
+  - Development workflow
+  - Common troubleshooting
+  - Production deployment
+
+**When to Read**:
+- Setting up development environment
+- Getting the project running locally
+- Troubleshooting setup issues
+- Understanding development workflow
+
+---
+
+#### 3. **frontend/README.md** (9 KB)
+- **Purpose**: React frontend development guide
+- **Audience**: Frontend developers
+- **Length**: ~20 minute read
+- **Contains**:
+  - Quick start instructions
+  - Project structure
+  - Key features
+  - Available components
+  - API integration guide
+  - Styling and design system
+  - Performance optimization
+  - Deployment options
+  - Troubleshooting
+
+**When to Read**:
+- Developing frontend features
+- Understanding React components
+- Integrating with backend
+- Deploying frontend
+
+---
+
+#### 4. **backend/README.md** (12 KB)
+- **Purpose**: Express backend API guide
+- **Audience**: Backend developers
+- **Length**: ~30 minute read
+- **Contains**:
+  - Quick start instructions
+  - Project structure
+  - API endpoint documentation
+  - Database models and schemas
+  - Authentication and security
+  - MongoDB configuration
+  - Gmail password reset
+  - Deployment options
+  - Troubleshooting
+
+**When to Read**:
+- Developing backend features
+- Understanding API endpoints
+- Configuring database
+- Deploying backend
+
+---
+
+### Level 1: Entry Documents
 
 #### 1. **NEW_FEATURES_README.md** (11 KB)
 - **Purpose**: Quick introduction to 3 new features
