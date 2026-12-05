@@ -78,22 +78,6 @@ const defaultPurchaseOrders = [
   },
 ];
 
-const previousDefaultItems = [
-  { id: "ITM-1", sku: "FOC-24C", name: "24-Core Fiber Optic Cable (1km)", category: "Fiber Optics", unitCost: 58500, stock: 4, reorderLevel: 5 },
-  { id: "ITM-2", sku: "BAT-12V", name: "12V 100Ah Deep Cycle Battery", category: "Power & Backup", unitCost: 23500, stock: 14, reorderLevel: 6 },
-  { id: "ITM-3", sku: "SWT-48G", name: "48-Port Gigabit Rack Switch", category: "Networking Hardware", unitCost: 42000, stock: 2, reorderLevel: 4 },
-];
-
-const previousDefaultPurchaseOrders = [{
-  id: "PO-1001",
-  orderNumber: "PO:001",
-  supplierId: "SUP-1",
-  quotationId: null,
-  date: "2026-11-14",
-  status: "Pending",
-  lineItems: [{ itemId: "ITM-1", quantity: 6, unitCost: 58500 }],
-}];
-
 const defaultPurchaseRequests = [
   {
     id: "PR-2001",
@@ -294,16 +278,6 @@ const addPurchaseOrderLineUnits = (orders, items) => orders.map((order) => ({
 const readInitialInventory = () => {
   const storedItems = readStoredList("inventory-managed-items", null);
   const storedPurchaseOrders = readStoredList("inventory-managed-purchase-orders", null);
-  const canUpgradeSeed = (!storedItems || JSON.stringify(storedItems) === JSON.stringify(previousDefaultItems))
-    && (!storedPurchaseOrders || JSON.stringify(storedPurchaseOrders) === JSON.stringify(previousDefaultPurchaseOrders));
-
-  if (canUpgradeSeed) {
-    const items = addItemUnits(defaultItems);
-    return {
-      items,
-      purchaseOrders: normalizePurchaseOrders(addPurchaseOrderLineUnits(defaultPurchaseOrders, items)),
-    };
-  }
 
   const items = addItemUnits(storedItems || defaultItems);
   return {
@@ -635,8 +609,12 @@ export function InventoryProvider({ children }) {
   const deleteItem = (itemId) => {
     const existing = items.find((item) => item.id === itemId);
     if (!existing) throw new Error("Inventory item was not found.");
-    setItems((previous) => previous.filter((item) => item.id !== itemId));
-    return existing;
+    if (existing.archived) throw new Error("This inventory item is already archived.");
+    const pendingOrder = purchaseOrders.find((order) => order.itemId === itemId && order.status === "pending");
+    if (pendingOrder) throw new Error("Cannot archive an item with pending purchase orders.");
+    const archivedItem = { ...existing, archived: true };
+    setItems((previous) => previous.map((item) => item.id === itemId ? archivedItem : item));
+    return archivedItem;
   };
 
   const restoreItem = (itemId) => {
@@ -1663,6 +1641,28 @@ export function InventoryProvider({ children }) {
     return updates.length;
   };
 
+  const duplicatePurchaseOrder = (purchaseOrderId) => {
+    const sourceOrder = purchaseOrders.find((order) => order.id === purchaseOrderId);
+    if (!sourceOrder) {
+      throw new Error("Purchase order not found.");
+    }
+
+    // Create new PO with incremented number
+    const currentNum = parseInt(sourceOrder.orderNumber?.split(":")[1] || sourceOrder.id.split("-")[1]) || 0;
+    const newOrder = {
+      id: createId("PO"),
+      orderNumber: `PO:${String(currentNum + 1).padStart(3, "0")}`,
+      supplierId: sourceOrder.supplierId,
+      quotationId: null,
+      date: new Date().toISOString().split("T")[0],
+      status: "Pending",
+      lineItems: sourceOrder.lineItems.map((line) => ({ ...line })),
+    };
+
+    setPurchaseOrders((previous) => [...previous, newOrder]);
+    return newOrder;
+  };
+
   const value = {
     currentRole,
     setCurrentRole,
@@ -1716,6 +1716,7 @@ export function InventoryProvider({ children }) {
     updatePurchaseOrder,
     deletePurchaseOrders,
     receivePurchaseOrder,
+    duplicatePurchaseOrder,
   };
 
   return <InventoryContext.Provider value={value}>{children}</InventoryContext.Provider>;

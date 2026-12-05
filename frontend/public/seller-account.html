@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seller Account - SwiftDrop</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .tab-active { border-bottom: 3px solid #7C3AED; color: #7C3AED; }
+    .tab-inactive { border-bottom: 3px solid transparent; color: #6B7280; }
+    .upload-zone { border: 2px dashed #D1D5DB; border-radius: 8px; transition: all 0.3s; }
+    .upload-zone.dragover { border-color: #7C3AED; background-color: #F3E8FF; }
+    .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <nav class="bg-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <div class="flex items-center space-x-3">
+          <i class="fas fa-rocket text-purple-600 text-2xl"></i>
+          <span class="text-2xl font-bold text-gray-900">SwiftDrop</span>
+        </div>
+        <div class="flex items-center space-x-6">
+          <a href="index.html" class="text-gray-600 hover:text-gray-900">Home</a>
+          <a href="shop.html" class="text-gray-600 hover:text-gray-900">Shop</a>
+          <div class="relative">
+            <button class="text-gray-600 hover:text-gray-900" id="accountBtn">
+              <i class="fas fa-user-circle text-2xl"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Header -->
+    <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+      <div class="flex justify-between items-start">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-900 mb-2">Seller Dashboard</h1>
+          <p class="text-gray-600">Manage your store, products, and sales</p>
+        </div>
+        <button onclick="openAddProductModal()" class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700">
+          <i class="fas fa-plus mr-2"></i>Add Product
+        </button>
+      </div>
+    </div>
+
+    <!-- Store Statistics -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+      <div class="stat-card text-white p-6 rounded-lg shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-opacity-80">Total Sales</p>
+            <p class="text-3xl font-bold" id="totalSales">0</p>
+          </div>
+          <i class="fas fa-shopping-bag text-4xl opacity-30"></i>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-blue-500 to-blue-700 text-white p-6 rounded-lg shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-opacity-80">Total Products</p>
+            <p class="text-3xl font-bold" id="totalProducts">0</p>
+          </div>
+          <i class="fas fa-box text-4xl opacity-30"></i>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-green-500 to-green-700 text-white p-6 rounded-lg shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-opacity-80">Revenue</p>
+            <p class="text-3xl font-bold" id="totalRevenue">KES 0</p>
+          </div>
+          <i class="fas fa-coins text-4xl opacity-30"></i>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-yellow-500 to-yellow-700 text-white p-6 rounded-lg shadow-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-opacity-80">Rating</p>
+            <p class="text-3xl font-bold" id="storeRating">0</p>
+          </div>
+          <i class="fas fa-star text-4xl opacity-30"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+      <div class="border-b border-gray-200">
+        <div class="flex">
+          <button onclick="switchTab('profile')" class="tab-active px-6 py-4 font-semibold focus:outline-none" id="profileTab">
+            <i class="fas fa-store mr-2"></i>Store Profile
+          </button>
+          <button onclick="switchTab('products')" class="tab-inactive px-6 py-4 font-semibold focus:outline-none" id="productsTab">
+            <i class="fas fa-box mr-2"></i>Products
+          </button>
+          <button onclick="switchTab('sales')" class="tab-inactive px-6 py-4 font-semibold focus:outline-none" id="salesTab">
+            <i class="fas fa-receipt mr-2"></i>Sales
+          </button>
+          <button onclick="switchTab('settings')" class="tab-inactive px-6 py-4 font-semibold focus:outline-none" id="settingsTab">
+            <i class="fas fa-cog mr-2"></i>Settings
+          </button>
+        </div>
+      </div>
+
+      <!-- Profile Tab -->
+      <div id="profile" class="tab-content p-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Logo & Banner -->
+          <div class="md:col-span-1">
+            <div class="text-center">
+              <div class="mb-4">
+                <img id="logoPreview" src="https://via.placeholder.com/150" alt="Store Logo" class="w-32 h-32 rounded-full mx-auto border-4 border-purple-200">
+              </div>
+              <div class="upload-zone p-4 cursor-pointer" onclick="document.getElementById('logoInput').click()">
+                <i class="fas fa-cloud-upload-alt text-2xl text-gray-400 mb-2"></i>
+                <p class="text-sm text-gray-600">Upload Logo</p>
+              </div>
+              <input type="file" id="logoInput" class="hidden" accept="image/*" onchange="handleLogoUpload(event)">
+            </div>
+          </div>
+
+          <!-- Store Details -->
+          <div class="md:col-span-2">
+            <form id="storeProfileForm" class="space-y-4">
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Store Name</label>
+                <input type="text" id="storeName" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent" placeholder="Enter your store name" required>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Store Description</label>
+                <textarea id="storeDescription" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent" rows="4" placeholder="Describe your store..."></textarea>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+                  <input type="email" id="storeEmail" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent" placeholder="store@example.com">
+                </div>
+                <div>
+                  <label class="block text-sm font-semibold text-gray-700 mb-2">Phone</label>
+                  <input type="tel" id="storePhone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent" placeholder="+254 712 345 678">
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Business Type</label>
+                <select id="businessType" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent">
+                  <option value="individual">Individual</option>
+                  <option value="business">Business</option>
+                  <option value="wholesale">Wholesale</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 font-semibold">Save Profile</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Products Tab -->
+      <div id="products" class="tab-content p-6 hidden">
+        <div class="mb-6">
+          <input type="text" id="productSearch" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="Search products...">
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="productsList">
+          <div class="text-center py-12 col-span-3 text-gray-500">
+            <i class="fas fa-box text-4xl mb-4"></i>
+            <p>No products yet. Add your first product!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sales Tab -->
+      <div id="sales" class="tab-content p-6 hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead class="bg-gray-100">
+              <tr>
+                <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700">Order ID</th>
+                <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700">Buyer</th>
+                <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700">Amount</th>
+                <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700">Status</th>
+                <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700">Date</th>
+                <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700">Action</th>
+              </tr>
+            </thead>
+            <tbody id="salesList" class="divide-y divide-gray-200">
+              <tr>
+                <td colspan="6" class="px-6 py-8 text-center text-gray-500">No sales yet</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div id="settings" class="tab-content p-6 hidden">
+        <div class="max-w-2xl">
+          <div class="mb-8">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Policies</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Returns Policy</label>
+                <textarea class="w-full px-4 py-2 border border-gray-300 rounded-lg" rows="3" id="returnsPolicy" placeholder="Enter your returns policy..."></textarea>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Shipping Policy</label>
+                <textarea class="w-full px-4 py-2 border border-gray-300 rounded-lg" rows="3" id="shippingPolicy" placeholder="Enter your shipping policy..."></textarea>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Refund Policy</label>
+                <textarea class="w-full px-4 py-2 border border-gray-300 rounded-lg" rows="3" id="refundPolicy" placeholder="Enter your refund policy..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-8">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Social Links</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Facebook</label>
+                <input type="url" id="facebookUrl" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="https://facebook.com/yourstore">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Instagram</label>
+                <input type="url" id="instagramUrl" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="https://instagram.com/yourstore">
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Twitter</label>
+                <input type="url" id="twitterUrl" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="https://twitter.com/yourstore">
+              </div>
+            </div>
+          </div>
+
+          <button onclick="saveSettings()" class="w-full bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 font-semibold">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Product Modal -->
+  <div id="productModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-8 max-w-2xl w-full mx-4 max-h-96 overflow-y-auto">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6">Add New Product</h2>
+      <form id="productForm" class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Product Name</label>
+            <input type="text" id="productName" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Category</label>
+            <select id="productCategory" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+              <option value="">Select Category</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Audio">Audio</option>
+              <option value="Accessories">Accessories</option>
+              <option value="Clothing">Clothing</option>
+              <option value="Home">Home</option>
+              <option value="Sports">Sports</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2">Description</label>
+          <textarea id="productDescription" class="w-full px-4 py-2 border border-gray-300 rounded-lg" rows="3" required></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Price (KES)</label>
+            <input type="number" id="productPrice" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Stock Quantity</label>
+            <input type="number" id="productStock" class="w-full px-4 py-2 border border-gray-300 rounded-lg" required>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Original Price (KES)</label>
+            <input type="number" id="productOriginalPrice" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2">Discount (%)</label>
+            <input type="number" id="productDiscount" class="w-full px-4 py-2 border border-gray-300 rounded-lg" min="0" max="100">
+          </div>
+        </div>
+        <div class="flex gap-4">
+          <button type="submit" class="flex-1 bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 font-semibold">Add Product</button>
+          <button type="button" onclick="closeProductModal()" class="flex-1 bg-gray-300 text-gray-900 py-2 rounded-lg hover:bg-gray-400 font-semibold">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:5000/api";
+    let currentUserId = localStorage.getItem("userId") || "demo-seller-123";
+
+    // Tab switching
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll(".tab-inactive, .tab-active").forEach(el => el.classList.remove("tab-active", "tab-inactive"));
+      
+      document.getElementById(tabName).classList.remove("hidden");
+      document.getElementById(tabName + "Tab").classList.add("tab-active");
+      document.getElementById(tabName + "Tab").classList.remove("tab-inactive");
+      
+      if (tabName === "products") loadProducts();
+      if (tabName === "sales") loadSales();
+    }
+
+    // Load store profile
+    async function loadStoreProfile() {
+      try {
+        const response = await fetch(`${API_URL}/shop/seller/${currentUserId}`);
+        if (response.ok) {
+          const seller = await response.json();
+          document.getElementById("storeName").value = seller.storeName || "";
+          document.getElementById("storeDescription").value = seller.storeDescription || "";
+          document.getElementById("storeEmail").value = seller.storeEmail || "";
+          document.getElementById("storePhone").value = seller.storePhone || "";
+          document.getElementById("businessType").value = seller.businessType || "individual";
+          
+          if (seller.logo) document.getElementById("logoPreview").src = seller.logo;
+          document.getElementById("totalProducts").textContent = seller.totalProducts || 0;
+          document.getElementById("storeRating").textContent = (seller.rating || 0).toFixed(1);
+          document.getElementById("totalRevenue").textContent = `KES ${(seller.totalSales * 1000 || 0).toLocaleString()}`;
+          
+          document.getElementById("returnsPolicy").value = seller.policies?.returnsPolicy || "";
+          document.getElementById("shippingPolicy").value = seller.policies?.shippingPolicy || "";
+          document.getElementById("refundPolicy").value = seller.policies?.refundPolicy || "";
+          document.getElementById("facebookUrl").value = seller.socialLinks?.facebook || "";
+          document.getElementById("instagramUrl").value = seller.socialLinks?.instagram || "";
+          document.getElementById("twitterUrl").value = seller.socialLinks?.twitter || "";
+        }
+      } catch (error) {
+        console.error("Error loading store profile:", error);
+      }
+    }
+
+    // Handle logo upload
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          document.getElementById("logoPreview").src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    // Save store profile
+    document.getElementById("storeProfileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const response = await fetch(`${API_URL}/shop/seller`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: currentUserId,
+            storeName: document.getElementById("storeName").value,
+            storeDescription: document.getElementById("storeDescription").value,
+            storeEmail: document.getElementById("storeEmail").value,
+            storePhone: document.getElementById("storePhone").value,
+            businessType: document.getElementById("businessType").value,
+            logo: document.getElementById("logoPreview").src,
+          }),
+        });
+        if (response.ok) alert("Store profile saved successfully!");
+        else alert("Error saving profile");
+      } catch (error) {
+        console.error("Error:", error);
+        alert("Error saving profile");
+      }
+    });
+
+    // Load products
+    async function loadProducts() {
+      try {
+        const response = await fetch(`${API_URL}/shop/products?seller=${currentUserId}`);
+        const products = await response.json();
+        const container = document.getElementById("productsList");
+        
+        if (products.length === 0) {
+          container.innerHTML = `<div class="col-span-3 text-center py-12 text-gray-500"><i class="fas fa-box text-4xl mb-4"></i><p>No products yet. Add your first product!</p></div>`;
+          return;
+        }
+
+        container.innerHTML = products.map(p => `
+          <div class="bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-lg">
+            <div class="bg-gray-200 h-40 flex items-center justify-center"><i class="fas fa-image text-4xl text-gray-400"></i></div>
+            <div class="p-4">
+              <h3 class="font-semibold text-gray-900 truncate">${p.name}</h3>
+              <p class="text-sm text-gray-600 mb-2">${p.category}</p>
+              <p class="text-lg font-bold text-purple-600">KES ${p.price.toLocaleString()}</p>
+              <p class="text-sm text-gray-500">Stock: ${p.stock}</p>
+              <div class="mt-3 flex gap-2">
+                <button onclick="editProduct('${p._id}')" class="flex-1 bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">Edit</button>
+                <button onclick="deleteProduct('${p._id}')" class="flex-1 bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700">Delete</button>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      } catch (error) {
+        console.error("Error loading products:", error);
+      }
+    }
+
+    // Load sales
+    async function loadSales() {
+      try {
+        const response = await fetch(`${API_URL}/shop/sales/seller/${currentUserId}`);
+        const sales = await response.json();
+        const tbody = document.getElementById("salesList");
+        
+        if (sales.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500">No sales yet</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = sales.map(sale => `
+          <tr>
+            <td class="px-6 py-4 font-semibold text-gray-900">${sale.orderNumber}</td>
+            <td class="px-6 py-4">${sale.buyer?.name || "Guest"}</td>
+            <td class="px-6 py-4 font-semibold">KES ${sale.totalAmount.toLocaleString()}</td>
+            <td class="px-6 py-4"><span class="px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(sale.status)}">${sale.status.toUpperCase()}</span></td>
+            <td class="px-6 py-4 text-sm text-gray-600">${new Date(sale.createdAt).toLocaleDateString()}</td>
+            <td class="px-6 py-4"><button onclick="updateSaleStatus('${sale._id}')" class="text-purple-600 hover:text-purple-800 text-sm font-semibold">View</button></td>
+          </tr>
+        `).join("");
+      } catch (error) {
+        console.error("Error loading sales:", error);
+      }
+    }
+
+    function getStatusColor(status) {
+      const colors = {
+        pending: "bg-yellow-100 text-yellow-800",
+        confirmed: "bg-blue-100 text-blue-800",
+        shipped: "bg-purple-100 text-purple-800",
+        delivered: "bg-green-100 text-green-800",
+        cancelled: "bg-red-100 text-red-800",
+      };
+      return colors[status] || "bg-gray-100 text-gray-800";
+    }
+
+    // Product modal functions
+    function openAddProductModal() {
+      document.getElementById("productModal").classList.remove("hidden");
+    }
+
+    function closeProductModal() {
+      document.getElementById("productModal").classList.add("hidden");
+      document.getElementById("productForm").reset();
+    }
+
+    // Add product
+    document.getElementById("productForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const response = await fetch(`${API_URL}/shop/products`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("productName").value,
+            description: document.getElementById("productDescription").value,
+            category: document.getElementById("productCategory").value,
+            price: parseFloat(document.getElementById("productPrice").value),
+            originalPrice: parseFloat(document.getElementById("productOriginalPrice").value) || parseFloat(document.getElementById("productPrice").value),
+            discount: parseFloat(document.getElementById("productDiscount").value) || 0,
+            stock: parseInt(document.getElementById("productStock").value),
+            seller: currentUserId,
+          }),
+        });
+        if (response.ok) {
+          alert("Product added successfully!");
+          closeProductModal();
+          loadProducts();
+        }
+      } catch (error) {
+        console.error("Error:", error);
+        alert("Error adding product");
+      }
+    });
+
+    async function deleteProduct(productId) {
+      if (!confirm("Are you sure you want to delete this product?")) return;
+      try {
+        const response = await fetch(`${API_URL}/shop/products/${productId}`, { method: "DELETE" });
+        if (response.ok) {
+          alert("Product deleted!");
+          loadProducts();
+        }
+      } catch (error) {
+        console.error("Error:", error);
+      }
+    }
+
+    async function saveSettings() {
+      try {
+        const response = await fetch(`${API_URL}/shop/seller`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: currentUserId,
+            storeName: document.getElementById("storeName").value,
+            policies: {
+              returnsPolicy: document.getElementById("returnsPolicy").value,
+              shippingPolicy: document.getElementById("shippingPolicy").value,
+              refundPolicy: document.getElementById("refundPolicy").value,
+            },
+            socialLinks: {
+              facebook: document.getElementById("facebookUrl").value,
+              instagram: document.getElementById("instagramUrl").value,
+              twitter: document.getElementById("twitterUrl").value,
+            },
+          }),
+        });
+        if (response.ok) alert("Settings saved!");
+      } catch (error) {
+        console.error("Error:", error);
+      }
+    }
+
+    // Initialize
+    loadStoreProfile();
+  </script>
+</body>
+</html>

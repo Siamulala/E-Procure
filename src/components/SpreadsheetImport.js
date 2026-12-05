@@ -62,11 +62,15 @@ export default function SpreadsheetImport({ mode, items, onApply, onClose }) {
     setPreview(null);
     setBook(null);
     if (!file) return;
-    if (!/\.(xlsx|xls|csv)$/i.test(file.name) || file.size > 10 * 1024 * 1024) {
-      setError("Choose an Excel or CSV file no larger than 10 MB.");
+    if (!/\.(xlsx|xls|csv|pdf)$/i.test(file.name) || file.size > 10 * 1024 * 1024) {
+      setError("Choose an Excel, CSV, or PDF file no larger than 10 MB.");
       return;
     }
     try {
+      if (file.name.toLowerCase().endsWith('.pdf')) {
+        setError("PDF files need to be exported to Excel or CSV first. Please convert your PDF to a spreadsheet format.");
+        return;
+      }
       const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
       if (!workbook.SheetNames.length) throw new Error("The spreadsheet does not contain a worksheet.");
       selectSheet(workbook, workbook.SheetNames[0]);
@@ -165,8 +169,8 @@ export default function SpreadsheetImport({ mode, items, onApply, onClose }) {
   return (
     <section className="page-card no-print">
       <div className="panel-heading"><h2 className="panel-title">Upload {stock ? "purchased stock" : "request items"}</h2><button className="secondary-btn" type="button" onClick={onClose}>Close import</button></div>
-      <p className="panel-copy">Excel or CSV is processed locally. Match columns and review every row before {stock ? "recording Stock In" : "replacing the current request item lines"}. {stock ? "Existing items and suppliers are found automatically; new ones are created. Each row requires an item, quantity, UOM, receipt date (YYYY-MM-DD), supplier and unit cost." : ""} Re-importing can create duplicates.</p>
-      <label>Choose import spreadsheet<input className="input-field" type="file" accept=".xlsx,.xls,.csv" onChange={readFile} /></label>
+      <p className="panel-copy">Excel, CSV, or PDF is processed locally. Match columns and review every row before {stock ? "recording Stock In" : "replacing the current request item lines"}. {stock ? "Existing items and suppliers are found automatically; new ones are created. Each row requires an item, quantity, UOM, receipt date (YYYY-MM-DD), supplier and unit cost." : ""} Re-importing can create duplicates.</p>
+      <label>Choose import spreadsheet<input className="input-field" type="file" accept=".xlsx,.xls,.csv,.pdf" onChange={readFile} /></label>
       {book ? <>
         <p className="panel-copy">{fileName}</p>
         <div className="form-row">

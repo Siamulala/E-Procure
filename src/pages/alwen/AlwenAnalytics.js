@@ -15,7 +15,7 @@ import { Bar, Doughnut, Line } from "react-chartjs-2";
 import * as XLSX from "xlsx";
 import PrintHeader from "../../components/PrintHeader";
 import { alwenApiDownload, alwenApiRequest } from "../../services/alwenApi";
-import { getCompanyLogoPngDataUrl } from "../../utils/companyBrand";
+import { addProfessionalHeader } from "../../utils/pdfExport";
 import { chartColor, getTheme } from "../../utils/themes";
 import "../../styles/Pages.css";
 
@@ -220,41 +220,53 @@ export default function AlwenAnalytics({ user, compact = false, theme = "white" 
     if (!report) return;
     try {
       const { jsPDF } = await import("jspdf");
+      const company = getCompanyDetails();
       const document = new jsPDF({ orientation: "landscape" });
-      const logo = await getCompanyLogoPngDataUrl();
       const pageWidth = document.internal.pageSize.getWidth();
       const pageHeight = document.internal.pageSize.getHeight();
-      let y = 30;
-      document.addImage(logo, "PNG", 14, 8, 58, 13);
-      document.setFontSize(16);
-      document.text("Procurement & Inventory Analytics", 14, y);
+
+      // Add professional header
+      const details = [
+        ["Report Date", new Date().toLocaleDateString()],
+        ["Period", `${report.filters.start_date || "All"} to ${report.filters.end_date || "All"}`],
+      ];
+      let y = addProfessionalHeader(document, company, "PROCUREMENT & INVENTORY ANALYTICS", details);
+
+      y += 4;
+      document.setFontSize(8);
+      document.text("Values are PO commitments, not paid expenditure.", 15, y);
       y += 8;
-      document.setFontSize(9);
-      document.text(`Period: ${report.filters.start_date || "All"} to ${report.filters.end_date || "All"} · Values are PO commitments, not paid expenditure.`, 14, y);
-      y += 9;
+
       const addSection = (title, lines) => {
         if (!lines.length) return;
         if (y > pageHeight - 15) {
           document.addPage();
-          y = 16;
+          // Add header to new pages
+          addProfessionalHeader(document, company, "PROCUREMENT & INVENTORY ANALYTICS", details);
+          y = 55;
         }
-        document.setFontSize(12);
-        document.text(title, 14, y);
-        y += 7;
+        document.setFontSize(11);
+        document.setFont("helvetica", "bold");
+        document.text(title, 15, y);
+        y += 6;
         document.setFontSize(8);
+        document.setFont("helvetica", "normal");
         lines.forEach((line) => {
-          const wrapped = document.splitTextToSize(line, pageWidth - 28);
+          const wrapped = document.splitTextToSize(line, pageWidth - 30);
           wrapped.forEach((text) => {
             if (y > pageHeight - 12) {
               document.addPage();
-              y = 16;
+              // Add header to new pages
+              addProfessionalHeader(document, company, "PROCUREMENT & INVENTORY ANALYTICS", details);
+              y = 55;
             }
-            document.text(text, 14, y);
-            y += 4.5;
+            document.text(text, 15, y);
+            y += 4;
           });
         });
         y += 3;
       };
+
       addSection("Summary", [
         `PO commitments: ${formatKES(summary.period_po_commitments)} · Orders: ${summary.purchase_order_count}`,
         `Open PO value remaining: ${formatKES(summary.open_po_value)} · Current stock value: ${report.stock ? formatKES(report.stock.stock_value) : "Not available"}`,
@@ -265,6 +277,7 @@ export default function AlwenAnalytics({ user, compact = false, theme = "white" 
       addSection("Project commitments", report.project_spend.map((entry) => `${entry.project} | ${formatKES(entry.value)} | ${entry.share_percent}%`));
       addSection("Category commitments", report.category_spend.map((entry) => `${entry.category} | ${formatKES(entry.value)} | Qty ${formatQuantity(entry.quantity)}`));
       addSection("Stock movement by month", report.stock_movements_by_month.map((entry) => `${entry.month} | Received ${formatQuantity(entry.received)} | Net issued ${formatQuantity(entry.issued)}`));
+      
       document.save("alwen-analytics.pdf");
       setError("");
     } catch (exportError) {

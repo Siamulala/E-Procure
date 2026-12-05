@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SwiftDrop - Start Your Selling Journey</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .hero-gradient { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .card-hover { transition: transform 0.3s, box-shadow 0.3s; }
+    .card-hover:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <!-- Navigation -->
+  <nav class="bg-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <div class="flex items-center space-x-3">
+          <i class="fas fa-rocket text-purple-600 text-2xl"></i>
+          <span class="text-2xl font-bold text-gray-900">SwiftDrop</span>
+        </div>
+        <div class="hidden md:flex items-center space-x-6">
+          <a href="#features" class="text-gray-600 hover:text-gray-900">Features</a>
+          <a href="#seller-portal" class="text-gray-600 hover:text-gray-900">Seller Portal</a>
+          <a href="shop.html" class="text-gray-600 hover:text-gray-900">Shop</a>
+          <a href="seller-register.html" class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700">Start Selling</a>
+        </div>
+        <button class="md:hidden text-gray-600" onclick="toggleMobileMenu()">
+          <i class="fas fa-bars text-2xl"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <div class="hero-gradient text-white py-20 px-4">
+    <div class="max-w-4xl mx-auto text-center">
+      <h1 class="text-5xl font-bold mb-6">Start Your Dropshipping Business Today</h1>
+      <p class="text-xl mb-8 text-opacity-90">SwiftDrop is your complete platform to manage products, customers, and sales - all in one place</p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="seller-register.html" class="bg-white text-purple-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 flex items-center justify-center">
+          <i class="fas fa-user-plus mr-2"></i>Register as Seller
+        </a>
+        <a href="seller-login.html" class="bg-purple-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-purple-800 flex items-center justify-center">
+          <i class="fas fa-sign-in-alt mr-2"></i>Seller Login
+        </a>
+        <a href="shop.html" class="border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-purple-600 flex items-center justify-center">
+          <i class="fas fa-shopping-bag mr-2"></i>Browse Shop
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Demo Quick Access -->
+  <div class="bg-blue-50 border-l-4 border-blue-600 p-6 m-4 rounded-r-lg">
+    <div class="flex items-start">
+      <i class="fas fa-info-circle text-blue-600 mt-1 mr-4"></i>
+      <div>
+        <h3 class="font-semibold text-blue-900">Want to try first?</h3>
+        <p class="text-blue-800">Use the <strong>Demo Login</strong> at the Seller Login page to explore the dashboard without registration.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Seller Portal Section -->
+  <div id="seller-portal" class="max-w-6xl mx-auto px-4 py-16">
+    <div class="text-center mb-12">
+      <h2 class="text-4xl font-bold text-gray-900 mb-4">Seller Portal Features</h2>
+      <p class="text-xl text-gray-600">Everything you need to run a successful e-commerce business</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Store Profile -->
+      <div class="bg-white rounded-lg shadow-md p-8 card-hover">
+        <i class="fas fa-store text-4xl text-purple-600 mb-4"></i>
+        <h3 class="text-xl font-bold text-gray-900 mb-3">Store Profile</h3>
+        <p class="text-gray-600 mb-4">Create a professional storefront with your logo, description, and contact information</p>
+        <ul class="text-sm text-gray-600 space-y-2">
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Upload store logo</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Add store description</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Link social media</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Customizable policies</li>
+        </ul>
+      </div>
+
+      <!-- Product Management -->
+      <div class="bg-white rounded-lg shadow-md p-8 card-hover">
+        <i class="fas fa-box text-4xl text-blue-600 mb-4"></i>
+        <h3 class="text-xl font-bold text-gray-900 mb-3">Product Management</h3>
+        <p class="text-gray-600 mb-4">Add, edit, and manage your product catalog with real-time inventory tracking</p>
+        <ul class="text-sm text-gray-600 space-y-2">
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Add unlimited products</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Set prices & discounts</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Track inventory</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>6 product categories</li>
+        </ul>
+      </div>
+
+      <!-- Sales Dashboard -->
+      <div class="bg-white rounded-lg shadow-md p-8 card-hover">
+        <i class="fas fa-chart-line text-4xl text-green-600 mb-4"></i>
+        <h3 class="text-xl font-bold text-gray-900 mb-3">Sales Dashboard</h3>
+        <p class="text-gray-600 mb-4">Monitor all your sales with real-time statistics and order management</p>
+        <ul class="text-sm text-gray-600 space-y-2">
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Real-time sales tracking</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Revenue analytics</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Order management</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Store rating</li>
+        </ul>
+      </div>
+
+      <!-- Order Management -->
+      <div class="bg-white rounded-lg shadow-md p-8 card-hover">
+        <i class="fas fa-shopping-cart text-4xl text-orange-600 mb-4"></i>
+        <h3 class="text-xl font-bold text-gray-900 mb-3">Order Management</h3>
+        <p class="text-gray-600 mb-4">Handle customer orders efficiently with status tracking and communication tools</p>
+        <ul class="text-sm text-gray-600 space-y-2">
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Order tracking</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Status updates</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Shipping info</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Customer details</li>
+        </ul>
+      </div>
+
+      <!-- KES Currency Support -->
+      <div class="bg-white rounded-lg shadow-md p-8 card-hover">
+        <i class="fas fa-coins text-4xl text-yellow-600 mb-4"></i>
+        <h3 class="text-xl font-bold text-gray-900 mb-3">KES Currency</h3>
+        <p class="text-gray-600 mb-4">All prices in Kenya Shillings with automatic formatting and calculations</p>
+        <ul class="text-sm text-gray-600 space-y-2">
+          <li><i class="fas fa-check text-green-600 mr-2"></i>KES pricing</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Discount management</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Revenue tracking</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Automatic formatting</li>
+        </ul>
+      </div>
+
+      <!-- Analytics & Reports -->
+      <div class="bg-white rounded-lg shadow-md p-8 card-hover">
+        <i class="fas fa-chart-bar text-4xl text-red-600 mb-4"></i>
+        <h3 class="text-xl font-bold text-gray-900 mb-3">Analytics</h3>
+        <p class="text-gray-600 mb-4">Get insights into your business performance with comprehensive statistics</p>
+        <ul class="text-sm text-gray-600 space-y-2">
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Sales statistics</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Total revenue</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Products count</li>
+          <li><i class="fas fa-check text-green-600 mr-2"></i>Store rating</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- How It Works -->
+  <div class="bg-white py-16 px-4">
+    <div class="max-w-4xl mx-auto">
+      <div class="text-center mb-12">
+        <h2 class="text-4xl font-bold text-gray-900 mb-4">How It Works</h2>
+        <p class="text-xl text-gray-600">Get started in just 4 simple steps</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div class="text-center">
+          <div class="bg-purple-600 text-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">1</div>
+          <h3 class="font-bold text-gray-900 mb-2">Register</h3>
+          <p class="text-gray-600 text-sm">Create your seller account with basic information</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-purple-600 text-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">2</div>
+          <h3 class="font-bold text-gray-900 mb-2">Setup Store</h3>
+          <p class="text-gray-600 text-sm">Customize your store profile with logo and details</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-purple-600 text-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">3</div>
+          <h3 class="font-bold text-gray-900 mb-2">Add Products</h3>
+          <p class="text-gray-600 text-sm">List your products with prices and inventory</p>
+        </div>
+        <div class="text-center">
+          <div class="bg-purple-600 text-white w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">4</div>
+          <h3 class="font-bold text-gray-900 mb-2">Start Selling</h3>
+          <p class="text-gray-600 text-sm">Manage orders and grow your business</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Highlights -->
+  <div id="features" class="bg-gray-900 text-white py-16 px-4">
+    <div class="max-w-6xl mx-auto">
+      <h2 class="text-4xl font-bold mb-12 text-center">Why Choose SwiftDrop?</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+        <div class="flex items-start">
+          <i class="fas fa-rocket text-purple-600 text-2xl mr-4 mt-1"></i>
+          <div>
+            <h3 class="text-xl font-bold mb-2">Easy to Use</h3>
+            <p class="text-gray-300">Intuitive dashboard designed for sellers of all experience levels</p>
+          </div>
+        </div>
+        <div class="flex items-start">
+          <i class="fas fa-lock text-purple-600 text-2xl mr-4 mt-1"></i>
+          <div>
+            <h3 class="text-xl font-bold mb-2">Secure & Reliable</h3>
+            <p class="text-gray-300">SSL encrypted transactions with 99.2% uptime guarantee</p>
+          </div>
+        </div>
+        <div class="flex items-start">
+          <i class="fas fa-mobile-alt text-purple-600 text-2xl mr-4 mt-1"></i>
+          <div>
+            <h3 class="text-xl font-bold mb-2">Mobile Friendly</h3>
+            <p class="text-gray-300">Fully responsive design works on all devices</p>
+          </div>
+        </div>
+        <div class="flex items-start">
+          <i class="fas fa-headset text-purple-600 text-2xl mr-4 mt-1"></i>
+          <div>
+            <h3 class="text-xl font-bold mb-2">24/7 Support</h3>
+            <p class="text-gray-300">Get help anytime via chat, email, or WhatsApp</p>
+          </div>
+        </div>
+        <div class="flex items-start">
+          <i class="fas fa-chart-line text-purple-600 text-2xl mr-4 mt-1"></i>
+          <div>
+            <h3 class="text-xl font-bold mb-2">Real-time Analytics</h3>
+            <p class="text-gray-300">Track sales, revenue, and performance metrics instantly</p>
+          </div>
+        </div>
+        <div class="flex items-start">
+          <i class="fas fa-cog text-purple-600 text-2xl mr-4 mt-1"></i>
+          <div>
+            <h3 class="text-xl font-bold mb-2">Full Control</h3>
+            <p class="text-gray-300">Manage every aspect of your business from one dashboard</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CTA Section -->
+  <div class="bg-gradient-to-r from-purple-600 to-purple-700 text-white py-16 px-4">
+    <div class="max-w-4xl mx-auto text-center">
+      <h2 class="text-4xl font-bold mb-6">Ready to Start Your Journey?</h2>
+      <p class="text-xl mb-8 text-opacity-90">Join thousands of successful sellers already using SwiftDrop</p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="seller-register.html" class="bg-white text-purple-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100">
+          Register Now
+        </a>
+        <a href="seller-login.html" class="border-2 border-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-purple-600">
+          Already a Member?
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-gray-900 text-gray-400 py-12 px-4">
+    <div class="max-w-6xl mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+        <div>
+          <div class="flex items-center space-x-2 mb-4">
+            <i class="fas fa-rocket text-purple-600 text-2xl"></i>
+            <span class="text-white font-bold">SwiftDrop</span>
+          </div>
+          <p class="text-sm">Your complete dropshipping platform for seamless business management</p>
+        </div>
+        <div>
+          <h4 class="text-white font-bold mb-4">Product</h4>
+          <ul class="text-sm space-y-2">
+            <li><a href="#" class="hover:text-white">Features</a></li>
+            <li><a href="#" class="hover:text-white">Pricing</a></li>
+            <li><a href="#" class="hover:text-white">API Docs</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-white font-bold mb-4">Company</h4>
+          <ul class="text-sm space-y-2">
+            <li><a href="#" class="hover:text-white">About</a></li>
+            <li><a href="#" class="hover:text-white">Blog</a></li>
+            <li><a href="#" class="hover:text-white">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-white font-bold mb-4">Legal</h4>
+          <ul class="text-sm space-y-2">
+            <li><a href="#" class="hover:text-white">Privacy</a></li>
+            <li><a href="#" class="hover:text-white">Terms</a></li>
+            <li><a href="#" class="hover:text-white">Security</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="border-t border-gray-700 pt-8 text-center text-sm">
+        <p>&copy; 2024 SwiftDrop. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function toggleMobileMenu() {
+      const menu = document.querySelector('nav');
+      menu.classList.toggle('hidden');
+    }
+
+    // Check if user is already logged in
+    if (localStorage.getItem('isLoggedIn') === 'true') {
+      // Optionally redirect to dashboard
+      console.log('User is logged in as:', localStorage.getItem('userEmail'));
+    }
+  </script>
+</body>
+</html>

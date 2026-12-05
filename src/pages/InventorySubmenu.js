@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import PrintHeader from "../components/PrintHeader";
 import PurchaseOrderBatchModal from "../components/PurchaseOrderBatchModal";
+import PurchaseOrderExportPanel from "../components/PurchaseOrderExportPanel";
 import RecordActions from "../components/RecordActions";
 import CableConfiguration from "../components/CableConfiguration";
 import CategoryManager from "../components/CategoryManager";
@@ -407,11 +408,16 @@ function ItemsView() {
     setImportPreview(null);
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      setImportError("Spreadsheet files must be 10 MB or smaller.");
+      setImportError("Files must be 10 MB or smaller.");
       return;
     }
-    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
-      setImportError("Choose an Excel (.xlsx, .xls) or CSV file.");
+    if (!/\.(xlsx|xls|csv|pdf)$/i.test(file.name)) {
+      setImportError("Choose an Excel (.xlsx, .xls), CSV, or PDF file.");
+      return;
+    }
+
+    if (file.name.toLowerCase().endsWith('.pdf')) {
+      setImportError("PDF files need to be exported to Excel or CSV format first. Please convert your PDF to a spreadsheet format (Excel or CSV) and try again.");
       return;
     }
 
@@ -611,7 +617,7 @@ function ItemsView() {
           <button className="secondary-btn" type="button" onClick={downloadImportTemplate}>Download template</button>
         </div>
         <label>Choose spreadsheet
-          <input className="input-field" type="file" accept=".xlsx,.xls,.csv" onChange={parseSpreadsheet} />
+          <input className="input-field" type="file" accept=".xlsx,.xls,.csv,.pdf" onChange={parseSpreadsheet} />
         </label>
         <p className="panel-copy">Imports add recorded transactions only. They do not create purchase orders or adjust store stock. Re-importing the same file will create duplicate transaction records.</p>
         {importPreview ? (
@@ -1537,6 +1543,7 @@ function PurchaseOrdersView() {
           </table>
         </section>
       </div>
+      <PurchaseOrderExportPanel />
       <PurchaseOrderBatchModal orders={ordersToPrint} onClose={() => setOrdersToPrint([])} />
     </>
   );
